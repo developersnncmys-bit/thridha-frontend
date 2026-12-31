@@ -21,25 +21,21 @@ export default function PressStrip() {
   // sarees — same source every other home rail uses now.
   const catalog = useHomeCatalog();
 
-  const items = useMemo<FastItem[]>(
-    () =>
-      catalog
-        .filter((s) => {
-          // Explicit admin "Selling fast" badge (the user's Featured-in
-          // / Badges pick) OR implicit low-stock urgency. `stock`
-          // undefined = unknown, treated as in-stock, so it never
-          // triggers the low-stock branch.
-          const flagged = Array.isArray(s.badges) && s.badges.includes('fast');
-          const lowStock =
-            typeof s.stock === 'number' && s.stock > 0 && s.stock < 10;
-          return flagged || lowStock;
-        })
-        .map<FastItem>((s) => ({
-          saree: s,
-          stock: typeof s.stock === 'number' ? s.stock : 5,
-        })),
-    [catalog],
-  );
+  const items = useMemo<FastItem[]>(() => {
+    const qualify = (s: Saree) => {
+      const flagged = Array.isArray(s.badges) && s.badges.includes('fast');
+      const lowStock = typeof s.stock === 'number' && s.stock > 0 && s.stock < 10;
+      return flagged || lowStock;
+    };
+    const toItem = (s: Saree): FastItem => ({
+      saree: s,
+      stock: typeof s.stock === 'number' ? s.stock : 5,
+    });
+    const isApparel = (s: Saree) => /^(AP|TDRS)-/i.test(s.id);
+    const sarees = catalog.filter((s) => qualify(s) && !isApparel(s)).slice(0, 5).map(toItem);
+    const kurtis = catalog.filter((s) => qualify(s) && isApparel(s)).slice(0, 5).map(toItem);
+    return [...sarees, ...kurtis];
+  }, [catalog]);
 
   const updateButtons = useCallback(() => {
     const el = railRef.current;

@@ -268,7 +268,7 @@ export default function BestSellers() {
       <div className="max-w-[1720px] mx-auto px-6 lg:px-10">
         <div className="flex items-center justify-between mb-4 md:mb-5 flex-wrap gap-3">
           <h2 className="font-display text-2xl md:text-3xl font-semibold text-ink">
-            Shop Apparels
+            Kurtis
           </h2>
           <div className="flex items-center gap-4">
             <Link

@@ -10,29 +10,13 @@ import AddToCartButton from '@/components/shop/AddToCartButton';
 import { getProductHero } from '@/lib/product-images';
 import { PRODUCT_BLUR_DATA_URL } from '@/lib/image-blur';
 
-type TabDef = { id: string; label: string; shopHref: string; filter: (s: Saree) => boolean };
+type TabDef = { id: string; shopHref: string; filter: (s: Saree) => boolean };
 
-// The home "New arrivals" strip splits the newest-first catalog into
-// sarees and kurti sets. Apparels are stored with a TDRS- id prefix (legacy: AP-)
-// (set by the backend's incrementing id generator); the Kurti Sets tab
-// narrows further to apparels in the Kurta category. Weave on an
-// apparel is the category display name (set by backendApparelToSaree
-// via categoryMap). Compare case-insensitively so the match works
-// whether categoryMap resolved "kurta" to "Kurta" or left the raw id
-// in place.
 const TYPE_TABS: TabDef[] = [
   {
     id: 'sarees',
-    label: 'Sarees',
     shopHref: '/shop?type=saree',
     filter: (s) => !/^(AP|TDRS)-/i.test(s.id),
-  },
-  {
-    id: 'kurti-sets',
-    label: 'Kurti Sets',
-    shopHref: '/shop?weave=Kurta',
-    filter: (s) =>
-      /^(AP|TDRS)-/i.test(s.id) && (s.weave ?? '').trim().toLowerCase() === 'kurta',
   },
 ];
 
@@ -72,7 +56,6 @@ const productMeta: Record<string, { rating: number; reviews: number }> = {
 };
 
 export default function Featured() {
-  const [tab, setTab] = useState<string>(TYPE_TABS[0].id);
   const railRef = useRef<HTMLDivElement | null>(null);
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(true);
@@ -82,8 +65,7 @@ export default function Featured() {
   // newest kurta/sharara/etc.
   const catalog = useHomeCatalog();
 
-  const tabs = TYPE_TABS;
-  const activeTab = tabs.find((t) => t.id === tab) ?? tabs[0];
+  const activeTab = TYPE_TABS[0];
   const items = catalog
     .filter(activeTab.filter)
     .filter((s) => !(typeof s.stock === 'number' && s.stock <= 0))
@@ -121,16 +103,6 @@ export default function Featured() {
     };
   }, [updateButtons, items.length]);
 
-  // Reset scroll to the start when the tab changes so a stale scroll
-  // position doesn't leave the new tab's rail already scrolled halfway.
-  // Also reset the revealed window so the new tab starts with its first
-  // N cards instead of inheriting the previous tab's reveal state.
-  useEffect(() => {
-    const el = railRef.current;
-    if (!el) return;
-    el.scrollTo({ left: 0, behavior: 'auto' });
-    setRevealedCount(FEATURED_INITIAL);
-  }, [tab]);
 
   const scrollBy = (dir: 1 | -1) => {
     const el = railRef.current;
@@ -146,7 +118,7 @@ export default function Featured() {
       <div className="max-w-[1720px] mx-auto px-6 lg:px-10">
         <div className="flex items-center justify-between mb-6 flex-wrap gap-3">
           <h2 className="font-display text-2xl md:text-3xl font-semibold text-ink">
-            New arrivals
+            Sarees
           </h2>
           <div className="flex items-center gap-4">
             <Link
@@ -174,23 +146,6 @@ export default function Featured() {
               </button>
             </div>
           </div>
-        </div>
-
-        {/* Tabs */}
-        <div className="flex items-center gap-2 mb-6 md:mb-8 flex-wrap">
-          {tabs.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              className={`text-sm px-5 py-2.5 rounded-full font-semibold transition-colors ${
-                tab === t.id
-                  ? 'bg-maroon-deep text-ivory'
-                  : 'bg-ivory no-pattern text-ink border border-ink/15 hover:border-ink'
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
         </div>
 
         {items.length === 0 ? (

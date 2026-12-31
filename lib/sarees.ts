@@ -60,6 +60,8 @@ export type Saree = {
   // union and this array holds the per-colour breakdown so the PDP can
   // show only sizes available in the selected colour.
   colorSizes?: { color: string; price?: number; mrp?: number; sizes: { size: string; stock: number }[] }[];
+  // Admin-entered style number. Shown on the PDP below the product name.
+  styleNo?: string;
 };
 
 export const TIERS: Record<

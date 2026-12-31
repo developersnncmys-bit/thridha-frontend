@@ -255,7 +255,7 @@ export default function ProductInfo({
 
       {/* Style number */}
       <div className="text-xs text-gray-500 mb-3">
-        Style No <span className="text-gray-700 font-medium">{saree.id.toUpperCase()}</span>
+        Style No <span className="text-gray-700 font-medium">{(saree.styleNo || saree.id).toUpperCase()}</span>
       </div>
 
       {badge && (

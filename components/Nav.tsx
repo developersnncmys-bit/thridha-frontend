@@ -32,7 +32,7 @@ type WeaveLink = { href: string; label: string; accent?: 'maroon' | 'box' };
 // panel is reflected in the storefront navbar without a code change.
 const staticWeaveLinks: WeaveLink[] = [
   { href: '/home', label: 'Home' },
-  { href: '/shop', label: 'New In', accent: 'maroon' },
+  { href: '/shop?type=saree', label: 'New In', accent: 'maroon' },
 ];
 
 // Cap on how many backend categories render inline in the desktop

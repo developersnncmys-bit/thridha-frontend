@@ -543,6 +543,30 @@ export default function ShopView({
             </h1>
           </div>
 
+          {filters.type !== null && (
+            <div className="mt-3 flex gap-2">
+              {(['saree', 'apparel'] as const).map((t) => {
+                const label = t === 'saree' ? 'Sarees' : 'Kurta';
+                const active = filters.type === t;
+                return (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => onFilterChange({ ...filters, type: t })}
+                    className={`px-5 py-2 text-sm font-semibold uppercase tracking-wider rounded-full border transition-colors ${
+                      active
+                        ? 'bg-[#75001F] text-white border-[#75001F]'
+                        : 'bg-white text-gray-700 border-gray-300 hover:border-gray-500'
+                    }`}
+                    aria-pressed={active}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {hasActiveFilters ? (
             <div className="mt-3 flex items-center gap-1.5 flex-wrap">
               <span className="text-xs font-bold text-gray-500 uppercase tracking-wide mr-1">
@@ -746,7 +770,7 @@ export default function ShopView({
           When the shopper filtered down to a single apparel category,
           each section swaps to apparel copy / tiles / FAQs so the
           page doesn't tell a Kurta visitor about blouse zari. */}
-      <ExploreMore apparel={isApparelView} />
+      <ExploreMore apparel={isApparelView || filters.type === 'apparel'} />
       <ExpertTips apparel={isApparelView} />
       <SeoContent apparel={isApparelView} />
 

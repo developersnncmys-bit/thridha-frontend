@@ -151,14 +151,29 @@ function Tile({
 export default function InstagramFeed() {
   const catalog = useHomeCatalog();
 
-  const newArrivals = useMemo<Saree[]>(
-    () => catalog.filter((s) => Array.isArray(s.flags) && s.flags.includes('new_in')),
-    [catalog],
-  );
+  // Split the combined catalog into kurtas (apparels whose category maps to
+  // "kurta") and sarees (non-apparel items). Prefer new_in-flagged products
+  // first, then fill from whatever is in stock.
+  const { kurtaTiles, sareeTiles } = useMemo(() => {
+    const isApparel = (s: Saree) => /^(AP|TDRS)-/i.test(s.id);
 
-  // Cap at 6 tiles to match the grid slots (1 large + 5 standard).
-  const useBackend = newArrivals.length > 0;
-  const backendTiles = newArrivals.slice(0, 6).map((product, i) => ({
+    function pick3(pool: Saree[]): Saree[] {
+      const inStock = pool.filter((s) => s.stock === undefined || s.stock > 0);
+      const flagged = inStock.filter((s) => (s.flags ?? []).includes('new_in'));
+      const rest = inStock.filter((s) => !(s.flags ?? []).includes('new_in'));
+      return [...flagged, ...rest].slice(0, 3);
+    }
+
+    return {
+      kurtaTiles: pick3(catalog.filter((s) => isApparel(s) && s.weave.toLowerCase() === 'kurta')),
+      sareeTiles: pick3(catalog.filter((s) => !isApparel(s))),
+    };
+  }, [catalog]);
+
+  const hasBackend = kurtaTiles.length > 0 || sareeTiles.length > 0;
+
+  // Kurtas first, sarees second — 3 + 3 = 6 tiles. First tile is large.
+  const backendTiles = [...kurtaTiles, ...sareeTiles].map((product, i) => ({
     product,
     image: product.image,
     likes: LIKES_CYCLE[i % LIKES_CYCLE.length],
@@ -182,7 +197,7 @@ export default function InstagramFeed() {
     })
     .filter((t): t is NonNullable<typeof t> => Boolean(t));
 
-  const tiles = useBackend ? backendTiles : fallbackTiles;
+  const tiles = hasBackend ? backendTiles : fallbackTiles;
 
   return (
     <section className="bg-bone py-10 md:py-14">

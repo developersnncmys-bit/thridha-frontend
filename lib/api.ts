@@ -795,6 +795,7 @@ export function backendToSaree(
       weight: p.weight ?? undefined,
     },
     images,
+    styleNo: p.styleNo?.trim() || undefined,
   };
 }
 
@@ -868,6 +869,24 @@ export function backendApparelToSaree(
     : [];
   const sizes = colorSizes.length > 0 ? [...sizeAggMap.values()] : globalSizes;
 
+  // When the base price/mrp fields are absent or zero, fall back to the
+  // first colour's values so product cards show a real price instead of ₹0.
+  const firstColor = colorSizes[0];
+  const basePrice =
+    typeof a.price === 'number' && a.price > 0
+      ? a.price
+      : (firstColor?.price ?? 0);
+  const baseMrp =
+    typeof a.mrp === 'number' && a.mrp > 0
+      ? a.mrp
+      : (firstColor?.mrp ?? basePrice);
+
+  // Fall back to the first colour's first image when no top-level image is set.
+  const firstColorImage =
+    images?.find((img) => img.color === (firstColor?.color?.split('|')[0]?.trim() ?? ''))?.url
+    ?? images?.[0]?.url
+    ?? '';
+
   return {
     id: a.id,
     name: a.name ?? '',
@@ -877,11 +896,11 @@ export function backendApparelToSaree(
     occasion: a.occasion ?? '',
     flags: Array.isArray(a.flags) ? a.flags : [],
     stock: typeof a.stock === 'number' ? a.stock : undefined,
-    price: typeof a.price === 'number' ? a.price : 0,
-    mrp: typeof a.mrp === 'number' ? a.mrp : 0,
+    price: basePrice,
+    mrp: baseMrp,
     badges,
     story: a.story ?? '',
-    image: a.image ?? '',
+    image: a.image || firstColorImage,
     palette: [],
     details: {
       length: '',
@@ -892,5 +911,6 @@ export function backendApparelToSaree(
     images,
     sizes: sizes.length ? sizes : undefined,
     colorSizes: colorSizes.length ? colorSizes : undefined,
+    styleNo: a.styleNo?.trim() || undefined,
   };
 }
