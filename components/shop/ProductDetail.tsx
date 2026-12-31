@@ -1,7 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Fragment, useEffect, useState } from 'react';
 import { BADGE_LABEL, getColorways, type Saree } from '@/lib/sarees';
 import {
   productsApi,
@@ -112,11 +113,28 @@ export default function ProductDetail({ saree, backendProduct, similar: serverSi
   // thumbnails to images of sarees in that colour.
   const colorways = getColorways(saree);
   const [colorId, setColorId] = useState(colorways[0]?.id ?? '');
+  const router = useRouter();
+
+  // On mount: read ?color= and apply it if the colorway exists on this product.
+  // We use window.location rather than useSearchParams to stay SSR-safe — the
+  // static page always renders with the default colour, the client corrects it
+  // in the same frame the JS hydrates. No Suspense wrapper required.
+  useEffect(() => {
+    const param = new URLSearchParams(window.location.search).get('color');
+    if (param && colorways.some((c) => c.id === param)) setColorId(param);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // intentional — only run on mount to seed from the URL
+
+  function handleColorChange(id: string) {
+    setColorId(id);
+    router.replace(`?color=${encodeURIComponent(id)}`, { scroll: false });
+  }
+
   const galleryImages = getColorwayGallery(saree, colorId);
 
   return (
     <div className="bg-white min-h-screen text-gray-900">
-      <SaleHero />
+      <SaleHero productPrice={saree.price} />
 
       {/* Breadcrumb */}
       <div className="border-b border-gray-200">
@@ -153,7 +171,7 @@ export default function ProductDetail({ saree, backendProduct, similar: serverSi
             viewers={viewers}
             deliveryDate={deliveryDate}
             colorId={colorId}
-            onColorChange={setColorId}
+            onColorChange={handleColorChange}
           />
         </div>
       </div>
@@ -168,7 +186,7 @@ export default function ProductDetail({ saree, backendProduct, similar: serverSi
         <>
           <ProductRail title="Similar Products" sarees={simPageItems} />
           {totalSimPages > 1 && (
-            <div className="flex items-center justify-center gap-2 py-5 bg-white border-t border-gray-200">
+            <div className="flex items-center justify-center gap-2 py-5 bg-white border-t border-gray-200 flex-wrap text-sm">
               <button
                 disabled={simPage === 0}
                 onClick={() => setSimPage((p) => p - 1)}
@@ -177,19 +195,27 @@ export default function ProductDetail({ saree, backendProduct, similar: serverSi
               >
                 ‹
               </button>
-              {Array.from({ length: totalSimPages }, (_, i) => (
-                <button
-                  key={i}
-                  onClick={() => setSimPage(i)}
-                  className={`w-9 h-9 flex items-center justify-center border text-sm font-medium transition-colors ${
-                    i === simPage
-                      ? 'border-[#75001F] bg-[#75001F] text-white'
-                      : 'border-gray-300 text-gray-600 hover:border-[#75001F] hover:text-[#75001F]'
-                  }`}
-                >
-                  {i + 1}
-                </button>
-              ))}
+              {[...new Set([0, totalSimPages - 1, simPage, simPage - 1, simPage + 1])]
+                .filter((n) => n >= 0 && n < totalSimPages)
+                .sort((a, b) => a - b)
+                .map((n, idx, arr) => (
+                  <Fragment key={n}>
+                    {idx > 0 && n - arr[idx - 1] > 1 && (
+                      <span aria-hidden className="px-1 text-gray-400">…</span>
+                    )}
+                    <button
+                      onClick={() => setSimPage(n)}
+                      aria-current={n === simPage ? 'page' : undefined}
+                      className={`w-9 h-9 flex items-center justify-center border font-medium transition-colors ${
+                        n === simPage
+                          ? 'border-[#75001F] bg-[#75001F] text-white'
+                          : 'border-gray-300 text-gray-600 hover:border-[#75001F] hover:text-[#75001F]'
+                      }`}
+                    >
+                      {n + 1}
+                    </button>
+                  </Fragment>
+                ))}
               <button
                 disabled={simPage === totalSimPages - 1}
                 onClick={() => setSimPage((p) => p + 1)}

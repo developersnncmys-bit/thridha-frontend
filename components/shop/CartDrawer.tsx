@@ -128,7 +128,22 @@ export default function CartDrawer() {
             <EmptyDrawer onClose={closeCart} />
           ) : (
             <ul className="divide-y divide-ink/10">
-              {items.map(({ saree, qty, size, colorId, colorImage }) => (
+              {items.map(({ saree, qty, size, colorId, colorImage }) => {
+                // Per-size stock for this exact cart line. Returns 0 when the
+                // admin removed the size, even if other sizes are still stocked.
+                const lineMaxStock = (() => {
+                  if (!size) return saree.stock ?? 0;
+                  if (colorId && Array.isArray(saree.colorSizes) && saree.colorSizes.length > 0) {
+                    const target = colorId.toLowerCase();
+                    const cs = saree.colorSizes.find(
+                      (cs) => cs.color.split('|')[0].trim().toLowerCase() === target,
+                    );
+                    const colorStock = cs?.sizes.find((s) => s.size === size)?.stock;
+                    if (colorStock !== undefined) return colorStock;
+                  }
+                  return saree.sizes?.find((s) => s.size === size)?.stock ?? 0;
+                })();
+                return (
                 <li key={`${saree.id}::${size ?? ''}::${colorId ?? ''}`} className="flex gap-3 p-4">
                   <Link
                     href={`/shop/${productSlug(saree)}`}
@@ -185,33 +200,28 @@ export default function CartDrawer() {
                       })())}
                     </div>
                     <div className="mt-auto pt-2 flex items-center justify-between gap-2">
-                      {saree.stock === 0 ? <span className="text-xs font-semibold text-red-600">Out of stock — no longer available</span> : <QtyStepper
-                        qty={qty}
-                        onMinus={() => updateCartQty(saree.id, qty - 1, size, colorId)}
-                        onPlus={() => updateCartQty(saree.id, qty + 1, size, colorId)}
-                        max={(() => {
-                          if (!size) return saree.stock;
-                          // Prefer colour-specific stock if available
-                          if (colorId && saree.colorSizes?.length) {
-                            const target = colorId.toLowerCase();
-                            const cs = saree.colorSizes.find(
-                              (cs) => cs.color.split('|')[0].trim().toLowerCase() === target,
-                            );
-                            const colorStock = cs?.sizes.find((s) => s.size === size)?.stock;
-                            if (colorStock !== undefined) return colorStock;
-                          }
-                          return saree.sizes?.find((s) => s.size === size)?.stock;
-                        })()}
-                      />}
-                      {typeof saree.stock === 'number' && saree.stock > 0 && qty >= saree.stock && (
+                      {lineMaxStock === 0 ? (
+                        <span className="text-xs font-semibold text-red-600">
+                          {size ? `Size ${size} is no longer available` : 'Out of stock — no longer available'}
+                        </span>
+                      ) : (
+                        <QtyStepper
+                          qty={qty}
+                          onMinus={() => updateCartQty(saree.id, qty - 1, size, colorId)}
+                          onPlus={() => updateCartQty(saree.id, qty + 1, size, colorId)}
+                          max={lineMaxStock}
+                        />
+                      )}
+                      {lineMaxStock > 0 && qty >= lineMaxStock && (
                         <span className="text-[0.65rem] text-maroon font-semibold">
-                          Only {saree.stock} left
+                          Only {lineMaxStock} left{size ? ` in size ${size}` : ''}
                         </span>
                       )}
                     </div>
                   </div>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </div>
@@ -243,7 +253,7 @@ export default function CartDrawer() {
 
             <p className="mt-3 text-[10px] text-ink/55 text-center leading-relaxed">
               By clicking on checkout you agree to our{' '}
-              <Link href="/shipping" onClick={closeCart} className="text-peacock underline underline-offset-2">
+              <Link href="/returns" onClick={closeCart} className="text-peacock underline underline-offset-2">
                 Return Policy
               </Link>
               .

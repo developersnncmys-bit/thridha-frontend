@@ -4,7 +4,6 @@ import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import Nav from '@/components/Nav';
 import Footer from '@/components/Footer';
-import AudioToggle from '@/components/AudioToggle';
 import BackToTop from '@/components/BackToTop';
 import LoginModal from '@/components/auth/LoginModal';
 import AddressModal from '@/components/checkout/AddressModal';
@@ -46,10 +45,9 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
       window.scrollTo(0, 0);
     }
   }, [pathname]);
-  // Both the story page (/) and the journey long-read (/journey) are
-  // self-contained cinematic experiences that end with their own closing
-  // panel — no global nav and no footer.
-  const immersive = pathname === '/' || pathname === '/journey';
+  // The story page (/) is a self-contained cinematic experience that ends
+  // with its own closing panel — no global nav and no footer.
+  const immersive = pathname === '/';
   const showFooter = !immersive;
   // Nav stacks promo strip (~34px) + main row (logo + py-2) + weaves sub-row
   // (~32px, md+ only) + mobile search row (~60px, <lg only).
@@ -72,7 +70,6 @@ export default function SiteShell({ children }: { children: React.ReactNode }) {
             <Nav />
             <main className={mainClass}>{children}</main>
             {showFooter && <Footer />}
-            <AudioToggle />
             {!immersive && <BackToTop />}
             <LoginModal />
             <CartDrawer />

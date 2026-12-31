@@ -102,9 +102,9 @@ function NavWithSearchParams() {
 
 function NavInner({ searchParams }: { searchParams: URLSearchParams | null }) {
   const pathname = usePathname();
-  // Self-contained cinematic pages have no nav — they own the whole viewport
-  // and supply their own exit CTAs in the closing panel.
-  const isImmersive = pathname === '/' || pathname === '/journey';
+  // The story page (/) has no nav — it owns the whole viewport and supplies
+  // its own exit CTAs in the closing panel.
+  const isImmersive = pathname === '/';
   const { cartCount, wishlistCount, hydrated } = useShop();
   const { openCart } = useCartDrawer();
 
@@ -125,7 +125,7 @@ function NavInner({ searchParams }: { searchParams: URLSearchParams | null }) {
         if (cancelled) return;
         setDynamicWeaves(
           categories
-            .filter((c) => c.name)
+            .filter((c) => c.name && c.active !== false)
             .map((c) => ({
               href: `/shop?${new URLSearchParams({ weave: c.name }).toString()}`,
               label: c.name,
@@ -148,7 +148,7 @@ function NavInner({ searchParams }: { searchParams: URLSearchParams | null }) {
             if (cancelled) return;
             setDynamicWeaves(
               cats
-                .filter((c) => c.name)
+                .filter((c) => c.name && c.active !== false)
                 .map((c) => ({
                   href: `/shop?${new URLSearchParams({ weave: c.name }).toString()}`,
                   label: c.name,

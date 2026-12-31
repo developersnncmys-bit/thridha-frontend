@@ -6,6 +6,7 @@ import { reviewsApi, type BackendReview } from './api';
 export type Review = {
   id: string;
   productId: string;
+  productName?: string;
   name: string;
   rating: number; // 1..5
   comment: string;
@@ -17,6 +18,7 @@ function backendToReview(r: BackendReview): Review {
   return {
     id: r.id,
     productId: r.productId,
+    productName: r.productName,
     name: r.name,
     rating: r.rating,
     comment: r.comment ?? '',
@@ -29,7 +31,7 @@ function backendToReview(r: BackendReview): Review {
  * an `add` function that persists to the backend, and an aggregate
  * (count + average). Reviews are fetched on mount and after each add.
  */
-export function useReviews(productId: string) {
+export function useReviews(productId: string, productName?: string) {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [hydrated, setHydrated] = useState(false);
 
@@ -54,16 +56,17 @@ export function useReviews(productId: string) {
   }, [productId]);
 
   const add = useCallback(
-    async (review: Omit<Review, 'id' | 'productId' | 'createdAt'>) => {
+    async (review: Omit<Review, 'id' | 'productId' | 'productName' | 'createdAt'>) => {
       const created = await reviewsApi.create({
         productId,
+        productName: productName || undefined,
         name: review.name,
         rating: review.rating,
         comment: review.comment,
       });
       setReviews((prev) => [backendToReview(created), ...prev]);
     },
-    [productId],
+    [productId, productName],
   );
 
   const count = reviews.length;

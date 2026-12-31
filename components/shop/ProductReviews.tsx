@@ -10,7 +10,7 @@ export default function ProductReviews({
   productId: string;
   productName: string;
 }) {
-  const { reviews, hydrated, add, count, average } = useReviews(productId);
+  const { reviews, hydrated, add, count, average } = useReviews(productId, productName);
   const [open, setOpen] = useState(false);
 
   return (

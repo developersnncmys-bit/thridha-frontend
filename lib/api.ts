@@ -13,9 +13,9 @@
 const BASE =
   process.env.NEXT_PUBLIC_API_URL ||
   // 'http://localhost:5000/api';
-  'https://thridha-backend.vercel.app/api';
+  // 'https://thridha-backend.vercel.app/api';
   // 'https://sareeebackend.onrender.com/api';
-  // 'https://api.thridhavarnam.com/api';
+   'https://api.thridhavarnam.com/api';
 
 // Shape returned by GET /api/products and /api/products/:id — kept loose
 // (all fields optional) because older documents seeded before the accordion
@@ -324,6 +324,7 @@ export const storiesApi = {
 export type BackendReview = {
   id: string;
   productId: string;
+  productName?: string;
   name: string;
   rating: number;
   comment?: string;
@@ -337,6 +338,7 @@ export const reviewsApi = {
     ),
   create: (payload: {
     productId: string;
+    productName?: string;
     name: string;
     rating: number;
     comment?: string;

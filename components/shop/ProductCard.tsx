@@ -129,7 +129,7 @@ const saveScrollPosition = () => {
           <span className="text-base font-bold text-gray-900 tabular-nums">
             {formatINR(saree.price)}
           </span>
-          {mrp && (
+          {mrp && mrp > saree.price && discount > 0 && (
             <>
               <span className="text-xs text-gray-500 line-through tabular-nums">
                 {formatINR(mrp)}

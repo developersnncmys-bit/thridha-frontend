@@ -97,9 +97,7 @@ function categoryToBlock(c: BackendCategory, apparel: boolean): Block {
 }
 
 export default function ExploreMore({ apparel = false }: { apparel?: boolean }) {
-  const [blocks, setBlocks] = useState<Block[]>(
-    apparel ? APPAREL_FALLBACK_BLOCKS : SAREE_FALLBACK_BLOCKS,
-  );
+  const [blocks, setBlocks] = useState<Block[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -107,27 +105,21 @@ export default function ExploreMore({ apparel = false }: { apparel?: boolean }) 
       .get()
       .then(({ categories }) => {
         if (cancelled) return;
-        // Match the active product-type and keep only categories with
-        // an admin-set tile image — unimaged blocks look broken.
-        // Legacy saree categories without a `type` field default to
-        // 'saree' so they still surface on the saree view.
         const wantType = apparel ? 'apparel' : 'saree';
         const withImages = categories
           .filter((c) => c.active !== false && c.image && (c.type ?? 'saree') === wantType)
           .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
           .slice(0, 4)
           .map((c) => categoryToBlock(c, apparel));
-        if (withImages.length > 0) {
-          setBlocks(withImages);
-        }
+        setBlocks(withImages);
       })
-      .catch(() => {
-        // Silent — the fallback blocks are already in state.
-      });
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
   }, [apparel]);
+
+  if (blocks.length === 0) return null;
 
   return (
     <section className="bg-white border-t border-gray-200">

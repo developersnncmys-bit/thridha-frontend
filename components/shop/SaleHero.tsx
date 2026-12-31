@@ -24,12 +24,15 @@ function isCouponActive(c: BackendCoupon): boolean {
 // Human-readable discount summary derived from the coupon type/value.
 // Kept short so it fits alongside the "FESTIVE SALE" title on desktop.
 function formatDiscount(c: BackendCoupon): string {
+  const minPart = c.minOrder
+    ? ` · on orders above ₹${c.minOrder.toLocaleString('en-IN')}`
+    : '';
   if (c.type === 'percent') {
     return c.maxDiscount
-      ? `Flat ${c.value}% off · up to ₹${c.maxDiscount.toLocaleString('en-IN')}`
-      : `Flat ${c.value}% off on heritage weaves`;
+      ? `Flat ${c.value}% off · up to ₹${c.maxDiscount.toLocaleString('en-IN')}${minPart}`
+      : `Flat ${c.value}% off on heritage weaves${minPart}`;
   }
-  return `Flat ₹${c.value.toLocaleString('en-IN')} off`;
+  return `Flat ₹${c.value.toLocaleString('en-IN')} off${minPart}`;
 }
 
 /**
@@ -38,7 +41,7 @@ function formatDiscount(c: BackendCoupon): string {
  * by the backend, so updating a code in the admin panel is reflected
  * on the next storefront page load without a code change.
  */
-export default function SaleHero() {
+export default function SaleHero({ productPrice }: { productPrice?: number } = {}) {
   const [coupon, setCoupon] = useState<BackendCoupon | null>(null);
   const [loaded, setLoaded] = useState(false);
 
@@ -60,10 +63,12 @@ export default function SaleHero() {
     };
   }, []);
 
-  // Hide the entire banner while we're loading (avoids a flash of stale
-  // fallback copy) and when no active coupon exists — no point showing
-  // "FESTIVE SALE" with an empty code.
+  // Hide while loading (avoids a flash of stale fallback copy) and when
+  // no active coupon exists. Also hide on product pages where the product
+  // price is below the coupon's minimum order — the customer can't use it
+  // for this item so showing the banner is misleading.
   if (!loaded || !coupon) return null;
+  if (productPrice !== undefined && coupon.minOrder && productPrice < coupon.minOrder) return null;
 
   return (
     <section aria-label="Sale" className="relative w-full bg-[#75001F] text-white">

@@ -17,10 +17,9 @@ export default function PromoSplash() {
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
 
-  // Cinematic narrative pages own the viewport and shouldn't be interrupted
-  // by a marketing dialog. /journey is hidden from nav but still routable —
-  // skip there too for the same reason.
-  const immersive = pathname === '/' || pathname === '/journey';
+  // The cinematic story page (/) owns the viewport and shouldn't be
+  // interrupted by a marketing dialog.
+  const immersive = pathname === '/';
 
   useEffect(() => {
     if (immersive) return;

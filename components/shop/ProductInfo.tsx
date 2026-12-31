@@ -282,7 +282,7 @@ export default function ProductInfo({
       </div>
       <div className="text-xs text-gray-500 mb-5">Inclusive of all taxes</div>
 
-      {colorways.length > 0 && selectedColor && (
+      {hasSizes && colorways.length > 0 && selectedColor && (
         <div className="mb-5">
           <div className="text-sm font-semibold text-gray-900 mb-2">
             Color : <span className="font-normal text-gray-700">{selectedColor.name}</span>

@@ -19,7 +19,7 @@ if (typeof window !== 'undefined') {
  * 4. After a quiet hold, the gate dissolves and the story begins.
  */
 export default function AudioGate() {
-  const { startAudio, markEntered } = useAudio();
+  const { markEntered } = useAudio();
   const rootRef = useRef<HTMLDivElement | null>(null);
   const motifRef = useRef<HTMLDivElement | null>(null);
   const exitedRef = useRef(false);
@@ -176,11 +176,6 @@ export default function AudioGate() {
         );
     }, rootRef);
 
-    // Audio begins as the motif starts drawing
-    const audioTimer = window.setTimeout(() => {
-      startAudio();
-    }, 1500);
-
     // ── Preloader behaviour ──────────────────────────────────────────
     // Dismiss when both:
     //   (a) the welcome animation has had a minimum hold time, and
@@ -256,7 +251,6 @@ export default function AudioGate() {
 
     return () => {
       ctx.revert();
-      clearTimeout(audioTimer);
       if (exitTimer !== undefined) clearTimeout(exitTimer);
       clearTimeout(maxTimer);
       window.removeEventListener('load', scheduleExit);
@@ -268,7 +262,7 @@ export default function AudioGate() {
         history.scrollRestoration = prevScrollRestoration as ScrollRestoration;
       }
     };
-  }, [startAudio, markEntered]);
+  }, [markEntered]);
 
   return (
     <div

@@ -177,6 +177,16 @@ export default function AddressesPage() {
   );
 }
 
+// Strip digits and special characters — allow letters, spaces, hyphens,
+// apostrophes and periods so names like "O'Brien" or "Mary-Jane" work.
+const toNameValue = (raw: string) => raw.replace(/[^a-zA-Z\s.\-']/g, '');
+
+// Strip everything that isn't a digit.
+const toDigits = (raw: string) => raw.replace(/\D/g, '');
+
+// Letters and spaces only (city / state / country).
+const toLetters = (raw: string) => raw.replace(/[^a-zA-Z\s]/g, '');
+
 function AddressForm({
   initial,
   onCancel,
@@ -187,21 +197,74 @@ function AddressForm({
   onSave: (addr: FormShape) => void;
 }) {
   const [form, setForm] = useState(initial);
-  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  const set = <K extends keyof FormShape>(key: K, value: FormShape[K]) =>
+  const set = <K extends keyof FormShape>(key: K, value: FormShape[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
+    // Re-validate the field live once it already has an error so the red
+    // border clears the moment the value becomes valid.
+    setFieldErrors((prev) => {
+      if (!prev[key as string]) return prev;
+      const msg = validateOne(key as string, value as string);
+      const next = { ...prev };
+      if (msg) next[key as string] = msg;
+      else delete next[key as string];
+      return next;
+    });
+  };
+
+  // Validates a single field and returns an error string or ''.
+  const validateOne = (key: string, value: string): string => {
+    switch (key) {
+      case 'fullName': {
+        const v = value.trim();
+        if (!v) return 'Full name is required.';
+        if (v.length < 2) return 'Name must be at least 2 characters.';
+        return '';
+      }
+      case 'phone': {
+        const d = toDigits(value);
+        if (!d) return 'Phone number is required.';
+        if (d.length !== 10) return 'Enter a valid 10-digit phone number.';
+        return '';
+      }
+      case 'pincode': {
+        const d = toDigits(value);
+        if (!d) return 'Pincode is required.';
+        if (d.length !== 6) return 'Pincode must be exactly 6 digits.';
+        return '';
+      }
+      case 'line1': return value.trim() ? '' : 'Street address is required.';
+      case 'city':   return value.trim() ? '' : 'City is required.';
+      case 'state':  return value.trim() ? '' : 'State is required.';
+      case 'country': return value.trim() ? '' : 'Country is required.';
+      default: return '';
+    }
+  };
+
+  const blur = (key: string, value: string) => {
+    const msg = validateOne(key, value);
+    setFieldErrors((prev) => {
+      if (!msg) { const next = { ...prev }; delete next[key]; return next; }
+      return { ...prev, [key]: msg };
+    });
+  };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.fullName.trim()) return setError('Enter the recipient name.');
-    if (!form.phone.trim()) return setError('Enter a contact number.');
-    if (!form.line1.trim()) return setError('Enter the street address.');
-    if (!form.city.trim() || !form.state.trim() || !form.pincode.trim())
-      return setError('City, state and pincode are required.');
-    setError(null);
+    const keys = ['fullName', 'phone', 'pincode', 'line1', 'city', 'state', 'country'] as const;
+    const errs: Record<string, string> = {};
+    for (const key of keys) {
+      const msg = validateOne(key, String(form[key] ?? ''));
+      if (msg) errs[key] = msg;
+    }
+    if (Object.keys(errs).length) { setFieldErrors(errs); return; }
+    setFieldErrors({});
     onSave(form);
   };
+
+  const inputCls = (key: string) =>
+    `w-full border ${fieldErrors[key] ? 'border-maroon' : 'border-ink/20 focus:border-ink'} transition-colors bg-transparent px-3 py-2.5 text-sm text-ink placeholder:text-ink/40 focus:outline-none`;
 
   return (
     <form onSubmit={submit} className="bg-white border border-ink/10 p-6 md:p-8">
@@ -218,41 +281,51 @@ function AddressForm({
           </select>
         </Field>
 
-        <Field label="Full Name">
+        <Field label="Full Name" error={fieldErrors.fullName}>
           <input
             type="text"
             value={form.fullName}
-            onChange={(e) => set('fullName', e.target.value)}
-            className="w-full border border-ink/20 focus:border-ink transition-colors bg-transparent px-3 py-2.5 text-sm text-ink focus:outline-none"
+            onChange={(e) => set('fullName', toNameValue(e.target.value))}
+            onBlur={(e) => blur('fullName', e.target.value)}
+            placeholder="e.g. Priya Sharma"
+            className={inputCls('fullName')}
           />
         </Field>
 
-        <Field label="Phone">
+        <Field label="Phone" error={fieldErrors.phone}>
           <input
             type="tel"
+            inputMode="numeric"
             value={form.phone}
-            onChange={(e) => set('phone', e.target.value)}
-            placeholder="+91 98765 43210"
-            className="w-full border border-ink/20 focus:border-ink transition-colors bg-transparent px-3 py-2.5 text-sm text-ink placeholder:text-ink/40 focus:outline-none"
+            onChange={(e) => set('phone', toDigits(e.target.value).slice(0, 10))}
+            onBlur={(e) => blur('phone', e.target.value)}
+            placeholder="10-digit mobile number"
+            maxLength={10}
+            className={inputCls('phone')}
           />
         </Field>
 
-        <Field label="Pincode">
+        <Field label="Pincode" error={fieldErrors.pincode}>
           <input
             type="text"
+            inputMode="numeric"
             value={form.pincode}
-            onChange={(e) => set('pincode', e.target.value)}
-            className="w-full border border-ink/20 focus:border-ink transition-colors bg-transparent px-3 py-2.5 text-sm text-ink focus:outline-none"
+            onChange={(e) => set('pincode', toDigits(e.target.value).slice(0, 6))}
+            onBlur={(e) => blur('pincode', e.target.value)}
+            placeholder="6-digit pincode"
+            maxLength={6}
+            className={inputCls('pincode')}
           />
         </Field>
 
-        <Field label="Address Line 1" full>
+        <Field label="Address Line 1" full error={fieldErrors.line1}>
           <input
             type="text"
             value={form.line1}
             onChange={(e) => set('line1', e.target.value)}
+            onBlur={(e) => blur('line1', e.target.value)}
             placeholder="House / flat, street"
-            className="w-full border border-ink/20 focus:border-ink transition-colors bg-transparent px-3 py-2.5 text-sm text-ink placeholder:text-ink/40 focus:outline-none"
+            className={inputCls('line1')}
           />
         </Field>
 
@@ -266,30 +339,33 @@ function AddressForm({
           />
         </Field>
 
-        <Field label="City">
+        <Field label="City" error={fieldErrors.city}>
           <input
             type="text"
             value={form.city}
-            onChange={(e) => set('city', e.target.value)}
-            className="w-full border border-ink/20 focus:border-ink transition-colors bg-transparent px-3 py-2.5 text-sm text-ink focus:outline-none"
+            onChange={(e) => set('city', toLetters(e.target.value))}
+            onBlur={(e) => blur('city', e.target.value)}
+            className={inputCls('city')}
           />
         </Field>
 
-        <Field label="State">
+        <Field label="State" error={fieldErrors.state}>
           <input
             type="text"
             value={form.state}
-            onChange={(e) => set('state', e.target.value)}
-            className="w-full border border-ink/20 focus:border-ink transition-colors bg-transparent px-3 py-2.5 text-sm text-ink focus:outline-none"
+            onChange={(e) => set('state', toLetters(e.target.value))}
+            onBlur={(e) => blur('state', e.target.value)}
+            className={inputCls('state')}
           />
         </Field>
 
-        <Field label="Country" full>
+        <Field label="Country" full error={fieldErrors.country}>
           <input
             type="text"
             value={form.country}
-            onChange={(e) => set('country', e.target.value)}
-            className="w-full border border-ink/20 focus:border-ink transition-colors bg-transparent px-3 py-2.5 text-sm text-ink focus:outline-none"
+            onChange={(e) => set('country', toLetters(e.target.value))}
+            onBlur={(e) => blur('country', e.target.value)}
+            className={inputCls('country')}
           />
         </Field>
       </div>
@@ -303,12 +379,6 @@ function AddressForm({
         />
         Use as the default address
       </label>
-
-      {error && (
-        <p className="mt-4 text-xs text-maroon font-medium" role="alert">
-          {error}
-        </p>
-      )}
 
       <div className="mt-7 pt-5 border-t border-ink/10 flex items-center gap-3">
         <button
@@ -333,15 +403,22 @@ function Field({
   label,
   children,
   full,
+  error,
 }: {
   label: string;
   children: React.ReactNode;
   full?: boolean;
+  error?: string;
 }) {
   return (
-    <label className={full ? 'md:col-span-2 block' : 'block'}>
-      <span className="block text-xs font-semibold text-ink mb-1.5">{label}</span>
-      {children}
-    </label>
+    <div className={full ? 'md:col-span-2' : ''}>
+      <label className="block">
+        <span className="block text-xs font-semibold text-ink mb-1.5">{label}</span>
+        {children}
+      </label>
+      {error && (
+        <p className="mt-1 text-xs text-maroon font-medium" role="alert">{error}</p>
+      )}
+    </div>
   );
 }

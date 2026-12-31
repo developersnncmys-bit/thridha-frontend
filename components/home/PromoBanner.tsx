@@ -232,24 +232,23 @@ export default function PromoBanner() {
     });
   }, [rawApparels]);
 
-  // Resolve the current tab's tile set. The hardcoded fallback bands
-  // exist for fresh installs that have never configured any price
-  // buckets — once the admin has added even one bucket (of ANY type),
-  // the backend becomes authoritative for BOTH tabs. Otherwise deleting
-  // every Apparels bucket from the admin panel would silently resurrect
-  // the hardcoded tiles, which is exactly the "it won't update" bug
-  // reported from the storefront.
-  const hasAnyBackendBuckets = priceBuckets.some((b) => b.active !== false);
-  const backendTiles = backendTilesByType[activeType];
-  const fallbackTiles = activeType === 'saree' ? sareeFallback : apparelFallback;
-  const tiles = hasAnyBackendBuckets || !loaded ? backendTiles : fallbackTiles;
+  // Only show tabs that have at least one active tile. If the admin
+  // hasn't added any Apparels buckets, the Apparels tab is hidden; if
+  // neither tab has tiles the whole section is hidden below.
+  const visibleTabs = TYPE_TABS.filter((t) => backendTilesByType[t.id].length > 0);
 
-  // If the admin has configured buckets but none land in either tab
-  // (e.g. everything deactivated), hide the whole section — a lone
-  // "Shop by price" heading with an empty grid under it looks broken.
-  const hasAnyTileAnywhere =
-    backendTilesByType.saree.length > 0 || backendTilesByType.apparel.length > 0;
-  if (loaded && hasAnyBackendBuckets && !hasAnyTileAnywhere) return null;
+  // If the current activeType has no tiles (e.g. admin removed all
+  // Saree buckets), auto-switch to the first tab that does.
+  const resolvedType: TypeTab =
+    backendTilesByType[activeType].length > 0
+      ? activeType
+      : (visibleTabs[0]?.id ?? 'saree');
+
+  const tiles = backendTilesByType[resolvedType];
+
+  // Hide the section while data is still fetching, or when no active
+  // buckets exist in either tab (admin hasn't configured any yet).
+  if (!loaded || visibleTabs.length === 0) return null;
 
   return (
     <section className="bg-ivory py-10 md:py-14">
@@ -259,42 +258,43 @@ export default function PromoBanner() {
             Shop by price
           </h2>
           <Link
-            href={`/shop?type=${activeType}`}
+            href={`/shop?type=${resolvedType}`}
             className="text-sm font-semibold text-ink hover:text-maroon transition-colors underline underline-offset-4"
           >
             View All
           </Link>
         </div>
 
-        {/* Type-scope tab strip. Clicking a tab re-stitches every tile's
-            href so e.g. "Under ₹5000" from the Apparels tab points at
-            /shop?maxPrice=5000&type=apparel. */}
-        <div className="flex gap-2 overflow-x-auto no-scrollbar mb-6 md:mb-8 pb-1">
-          {TYPE_TABS.map((tab) => {
-            const active = tab.id === activeType;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveType(tab.id)}
-                className={`shrink-0 px-4 py-2 text-xs md:text-sm font-semibold uppercase tracking-wider rounded-full border transition-colors ${
-                  active
-                    ? 'bg-maroon-deep text-ivory border-maroon-deep'
-                    : 'bg-ivory text-ink border-ink/20 hover:border-ink/40'
-                }`}
-                aria-pressed={active}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+        {/* Tab strip — only rendered when both Sarees and Apparels have
+            active buckets. A single-tab strip is visual noise. */}
+        {visibleTabs.length > 1 && (
+          <div className="flex gap-2 overflow-x-auto no-scrollbar mb-6 md:mb-8 pb-1">
+            {visibleTabs.map((tab) => {
+              const active = tab.id === resolvedType;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveType(tab.id)}
+                  className={`shrink-0 px-4 py-2 text-xs md:text-sm font-semibold uppercase tracking-wider rounded-full border transition-colors ${
+                    active
+                      ? 'bg-maroon-deep text-ivory border-maroon-deep'
+                      : 'bg-ivory text-ink border-ink/20 hover:border-ink/40'
+                  }`}
+                  aria-pressed={active}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3 md:gap-4">
           {tiles.map((t) => (
             <Link
               key={t.key}
-              href={tileHref(t, activeType)}
+              href={tileHref(t, resolvedType)}
               className="group relative aspect-[3/4] overflow-hidden bg-maroon-deep rounded-sm"
             >
               {t.image && (

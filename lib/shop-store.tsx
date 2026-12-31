@@ -44,6 +44,27 @@ function matchesLine(line: CartItem, productId: string, size?: string, colorId?:
     (line.colorId ?? undefined) === (colorId ?? undefined)
   );
 }
+
+// Return the available stock for a specific cart line. For sized apparel
+// this checks the exact size (and optionally colour) rather than the
+// aggregate product stock — so a line for size S shows 0 as soon as the
+// admin removes S, even if other sizes still have inventory.
+function lineStockForItem(product: Saree, item: CartItem): number {
+  if (item.size) {
+    if (item.colorId && Array.isArray(product.colorSizes) && product.colorSizes.length > 0) {
+      const target = item.colorId.toLowerCase();
+      const cs = product.colorSizes.find(
+        (cs) => cs.color.split('|')[0].trim().toLowerCase() === target,
+      );
+      const csStock = cs?.sizes.find((s) => s.size === item.size)?.stock;
+      if (csStock !== undefined) return csStock;
+    }
+    return Array.isArray(product.sizes)
+      ? (product.sizes.find((s) => s.size === item.size)?.stock ?? 0)
+      : 0;
+  }
+  return product.stock ?? 0;
+}
 type ToastKind =
   | 'cart-add'
   | 'cart-remove'
@@ -202,7 +223,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       for (const row of apparelRows) next[row.id] = backendApparelToSaree(row);
       setLiveProducts(next);
       setInventoryState("ready");
-      return cart.length > 0 && cart.every(i => (next[i.productId]?.stock ?? 0) >= i.quantity);
+      return cart.length > 0 && cart.every((i) => {
+        const live = next[i.productId];
+        return !!live && lineStockForItem(live, i) >= i.quantity;
+      });
     } catch {
       if (seq === requestId.current) setInventoryState("error");
       return false;
@@ -219,12 +243,31 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   const getProduct = useCallback(
     (id: string): Saree | undefined => {
-      return liveProducts[id] ?? (liveProducts[id] === null
-        ? { ...(backendCatalog.find(s => s.id === id) ?? SAREES.find(s => s.id === id) ?? SAREES[0]), id, name: backendCatalog.find(s => s.id === id)?.name ?? SAREES.find(s => s.id === id)?.name ?? `Unavailable product (${id})`, stock: 0, image: backendCatalog.find(s => s.id === id)?.image ?? '', images: backendCatalog.find(s => s.id === id)?.images, price: backendCatalog.find(s => s.id === id)?.price ?? 0 }
-        : backendCatalog.find((s) => s.id === id) ?? SAREES.find((s) => s.id === id));
+      if (id in liveProducts) {
+        // liveProducts[id] is null when the backend availability check
+        // confirmed the product no longer exists (deleted from admin).
+        // Return undefined — spreading SAREES[0] as a fallback injects
+        // phantom MRP/badges from an unrelated product onto the stub.
+        return liveProducts[id] ?? undefined;
+      }
+      return backendCatalog.find((s) => s.id === id) ?? SAREES.find((s) => s.id === id);
     },
     [backendCatalog, liveProducts],
   );
+
+  // When refreshInventory confirms a product is deleted (null in liveProducts),
+  // prune it from the wishlist so stale saved items don't linger.
+  useEffect(() => {
+    const nullIds = Object.entries(liveProducts)
+      .filter(([, v]) => v === null)
+      .map(([k]) => k);
+    if (!nullIds.length) return;
+    setState((s) => {
+      const filtered = s.wishlist.filter((id) => !nullIds.includes(id));
+      if (filtered.length === s.wishlist.length) return s;
+      return { ...s, wishlist: filtered };
+    });
+  }, [liveProducts]);
 
   // Persist on every change after hydration
   useEffect(() => {
@@ -460,10 +503,17 @@ export function ShopProvider({ children }: { children: ReactNode }) {
         );
         if (cs?.price) unitPrice = cs.price;
       }
-      return sum + ((liveProducts[item.productId]?.stock ?? 0) >= item.quantity ? unitPrice * item.quantity : 0);
+      const live = liveProducts[item.productId];
+      const stock = live ? lineStockForItem(live, item) : 0;
+      return sum + (stock >= item.quantity ? unitPrice * item.quantity : 0);
     }, 0);
   }, [state.cart, getProduct, liveProducts]);
-  const hasUnavailableItems = state.cart.some(i => (liveProducts[i.productId]?.stock ?? 0) < i.quantity);
+  const hasUnavailableItems = state.cart.some((i) => {
+    const live = liveProducts[i.productId];
+    if (live === undefined) return false; // inventory not yet fetched
+    if (live === null) return true;        // product deleted
+    return lineStockForItem(live, i) < i.quantity;
+  });
 
   const wishlistCount = state.wishlist.length;
 

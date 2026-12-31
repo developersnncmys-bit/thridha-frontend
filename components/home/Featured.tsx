@@ -193,6 +193,34 @@ export default function Featured() {
           ))}
         </div>
 
+        {items.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-14 md:py-20 text-center select-none">
+            {/* Ornamental divider */}
+            <div className="flex items-center gap-3 mb-7 w-full max-w-xs">
+              <span className="flex-1 h-px bg-maroon-deep/20" />
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" className="text-maroon-deep/40 shrink-0" aria-hidden>
+                <path d="M12 2l2.09 6.26L20 10l-5.91 1.74L12 18l-2.09-6.26L4 10l5.91-1.74L12 2Z" />
+              </svg>
+              <span className="flex-1 h-px bg-maroon-deep/20" />
+            </div>
+
+            <p className="font-display text-2xl md:text-3xl font-semibold text-ink tracking-wide mb-3">
+              Coming Soon
+            </p>
+            <p className="text-sm text-ink/50 max-w-[220px] leading-relaxed">
+              Something beautiful is on its way. <br className="hidden md:block" />Check back soon.
+            </p>
+
+            {/* Bottom ornamental divider */}
+            <div className="flex items-center gap-3 mt-7 w-full max-w-xs">
+              <span className="flex-1 h-px bg-maroon-deep/20" />
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" className="text-maroon-deep/40 shrink-0" aria-hidden>
+                <path d="M12 2l2.09 6.26L20 10l-5.91 1.74L12 18l-2.09-6.26L4 10l5.91-1.74L12 2Z" />
+              </svg>
+              <span className="flex-1 h-px bg-maroon-deep/20" />
+            </div>
+          </div>
+        ) : (
         <div
           ref={railRef}
           className="flex gap-3 md:gap-4 overflow-x-auto no-scrollbar snap-x snap-mandatory pb-2"
@@ -293,15 +321,18 @@ export default function Featured() {
             );
           })}
         </div>
+        )}
 
-        <div className="mt-8 flex justify-center">
-          <Link
-            href={activeTab.shopHref}
-            className="inline-flex items-center gap-2 bg-maroon-deep text-ivory px-8 py-3 text-sm font-bold uppercase tracking-wider rounded-sm hover:bg-maroon transition-colors"
-          >
-            View All Products
-          </Link>
-        </div>
+        {items.length > 0 && (
+          <div className="mt-8 flex justify-center">
+            <Link
+              href={activeTab.shopHref}
+              className="inline-flex items-center gap-2 bg-maroon-deep text-ivory px-8 py-3 text-sm font-bold uppercase tracking-wider rounded-sm hover:bg-maroon transition-colors"
+            >
+              View All Products
+            </Link>
+          </div>
+        )}
       </div>
     </section>
   );
