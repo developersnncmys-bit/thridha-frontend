@@ -24,10 +24,11 @@ export type OrderItem = {
   qty: number;
   unitPrice: number;
   image: string;
-  // Present only on apparel lines — the size variant the shopper
-  // picked on the PDP. Omitted entirely (not an empty string) for
-  // sarees so the order document stays clean.
+  // Present only on apparel lines — the size and colour variant the
+  // shopper picked on the PDP. Omitted entirely (not an empty string)
+  // for sarees so the order document stays clean.
   size?: string;
+  color?: string;
 };
 
 export type OrderAddress = {
@@ -84,6 +85,10 @@ type OrdersContextValue = OrdersState & {
   // merged in" so they can show spinners for the right windows.
   syncing: boolean;
   placeOrder: (input: PlaceOrderInput) => Order;
+  // Swaps a client-generated temp ID with the server-assigned ID after
+  // the backend POST returns. Called by checkout once the server responds
+  // so the Thank You page and My Orders show the canonical ORD-... ID.
+  replaceOrderId: (oldId: string, newId: string) => void;
   cancelOrder: (id: string, reason?: string) => Promise<Order | null>;
   getOrder: (id: string) => Order | undefined;
   refresh: () => Promise<void>;
@@ -239,6 +244,12 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
     return order;
   }, []);
 
+  const replaceOrderId = useCallback((oldId: string, newId: string) => {
+    setState((s) => ({
+      orders: s.orders.map((o) => (o.id === oldId ? { ...o, id: newId } : o)),
+    }));
+  }, []);
+
   const cancelOrder = useCallback(
     async (id: string, reason?: string): Promise<Order | null> => {
       const existing = state.orders.find((o) => o.id === id);
@@ -293,11 +304,12 @@ export function OrdersProvider({ children }: { children: ReactNode }) {
       hydrated,
       syncing,
       placeOrder,
+      replaceOrderId,
       cancelOrder,
       getOrder,
       refresh,
     }),
-    [state.orders, hydrated, syncing, placeOrder, cancelOrder, getOrder, refresh],
+    [state.orders, hydrated, syncing, placeOrder, replaceOrderId, cancelOrder, getOrder, refresh],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

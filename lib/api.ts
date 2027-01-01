@@ -132,6 +132,13 @@ const responseCache = new Map<string, { data: unknown; at: number }>();
 // In-flight deduplication — collapses concurrent callers onto one promise.
 const inFlight = new Map<string, Promise<unknown>>();
 
+// Called by the revalidate route after a product delete so the next server
+// render fetches fresh data rather than replaying a 60-second-old response.
+export function clearApiCache() {
+  responseCache.clear();
+  inFlight.clear();
+}
+
 function request<T>(
   path: string,
   init: { method?: string; body?: unknown; auth?: boolean; revalidate?: number } = {},
@@ -263,8 +270,8 @@ export type BackendEnquiry = {
 
 export const productsApi = {
   availability: (ids: string[]) => request<BackendProduct[]>('/products/availability', { method: 'POST', body: { ids } }),
-  list: () => request<BackendProduct[]>('/products', { revalidate: 300 }),
-  get: (id: string) => request<BackendProduct>(`/products/${encodeURIComponent(id)}`, { revalidate: 300 }),
+  list: () => request<BackendProduct[]>('/products', { revalidate: 60 }),
+  get: (id: string) => request<BackendProduct>(`/products/${encodeURIComponent(id)}`, { revalidate: 60 }),
 };
 
 // Apparels — same backend shape as products, with a `sizes` array
@@ -492,6 +499,8 @@ export type StorefrontOrderPayload = {
     // thumbnail + weave label without rehydrating from the products API.
     weave?: string;
     image?: string;
+    size?: string;
+    color?: string;
   }[];
   itemCount: number;
   payMethod: 'upi' | 'card' | 'netbanking';
@@ -571,6 +580,8 @@ export type StorefrontOrderRecord = {
     qty: number;
     unitPrice: number;
     image: string;
+    size?: string;
+    color?: string;
   }[];
   itemCount: number;
   address: {

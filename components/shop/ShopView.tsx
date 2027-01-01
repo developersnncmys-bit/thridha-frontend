@@ -220,12 +220,12 @@ export default function ShopView({
           if (c.type === 'apparel' && c.id) apparelCategoryIds.add(c.id);
         }
         const catalog = [
-          ...apparelRows.map((a) => backendApparelToSaree(a, categoryMap)),
+          ...apparelRows.filter((a) => a.status !== 'draft').map((a) => backendApparelToSaree(a, categoryMap)),
           ...sareeRows
-            .filter((p) => apparelCategoryIds.has(p.category ?? ''))
+            .filter((p) => p.status !== 'draft' && apparelCategoryIds.has(p.category ?? ''))
             .map((p) => backendApparelToSaree(p as unknown as BackendApparel, categoryMap)),
           ...sareeRows
-            .filter((p) => !apparelCategoryIds.has(p.category ?? ''))
+            .filter((p) => p.status !== 'draft' && !apparelCategoryIds.has(p.category ?? ''))
             .map((p) => backendToSaree(p, categoryMap)),
         ];
         setCatalog(catalog);

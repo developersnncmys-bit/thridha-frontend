@@ -152,6 +152,11 @@ export default function ThankYouView() {
                       >
                         {it.name}
                       </Link>
+                      {(it.size || it.color) && (
+                        <div className="text-[11px] text-ink/55 mt-0.5">
+                          {[it.size, it.color].filter(Boolean).join(' · ')}
+                        </div>
+                      )}
                       <div className="text-[11px] text-ink/55 mt-0.5 tabular-nums">
                         Qty {it.qty} × {formatINR(it.unitPrice)}
                       </div>

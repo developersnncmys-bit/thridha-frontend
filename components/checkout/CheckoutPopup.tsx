@@ -37,7 +37,7 @@ export default function CheckoutPopup() {
   const { user, hydrated: authHydrated } = useAuth();
   const { cart, hydrated, cartSubtotal, clearCart, getProduct, refreshInventory, inventoryState, hasUnavailableItems } = useShop();
   const { selected: selectedAddress, openAddressModal } = useAddresses();
-  const { placeOrder } = useOrders();
+  const { placeOrder, replaceOrderId } = useOrders();
 
   const items: OrderItem[] = useMemo(
     () =>
@@ -178,6 +178,7 @@ export default function CheckoutPopup() {
         unitPrice,
         image: colorImage || getProductHero(saree),
         ...(size ? { size } : {}),
+        ...(colorId ? { color: colorId } : {}),
       };
     });
     const order = placeOrder({
@@ -233,6 +234,7 @@ export default function CheckoutPopup() {
         weave: it.weave,
         image: it.image,
         ...(it.size ? { size: it.size } : {}),
+        ...(it.color ? { color: it.color } : {}),
       })),
       itemCount: order.itemCount,
       payMethod: order.payMethod,
@@ -249,9 +251,11 @@ export default function CheckoutPopup() {
 
     let persisted = false;
     let lastErr: unknown = null;
+    let serverOrderId: string | null = null;
     for (let attempt = 0; attempt < 3 && !persisted; attempt++) {
       try {
-        await storefrontOrdersApi.place(persistPayload);
+        const serverResp = await storefrontOrdersApi.place(persistPayload);
+        serverOrderId = serverResp.id || null;
         persisted = true;
       } catch (err) {
         lastErr = err;
@@ -273,9 +277,17 @@ export default function CheckoutPopup() {
       }
     }
 
+    // Replace the temp client ID with the canonical server ID so
+    // the Thank You page, My Orders, and any cancel call all use
+    // the same ORD-... reference the admin panel sees.
+    if (serverOrderId && serverOrderId !== order.id) {
+      replaceOrderId(order.id, serverOrderId);
+    }
+    const finalOrderId = serverOrderId || order.id;
+
     clearCart();
     const qs = new URLSearchParams({
-      order: order.id,
+      order: finalOrderId,
       method: order.payMethod,
       amount: String(order.total),
       ref: opts.ref || `TXN${Date.now().toString().slice(-8)}`,

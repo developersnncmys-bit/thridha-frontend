@@ -13,18 +13,22 @@ import {
 import { slugify, type Saree } from '@/lib/sarees';
 import ProductDetail from '@/components/shop/ProductDetail';
 
+// New product pages (not in generateStaticParams) render on-demand immediately.
+export const dynamicParams = true;
+// Re-render any cached page (including cached 404s for reused codes) within
+// 60 seconds even without an explicit revalidatePath call from the admin.
+export const revalidate = 60;
+
 // Pre-build every known product page at deploy time so they are served
 // from the CDN edge rather than hitting the Next.js server on every visit.
-// Unknown ids (new products added after the last deploy) still render
-// on-demand via the default dynamicParams=true fallback.
 export async function generateStaticParams() {
   const [products, apparels] = await Promise.all([
     productsApi.list().catch(() => []),
     apparelsApi.list().catch(() => [] as BackendApparel[]),
   ]);
   return [
-    ...products.map((p) => ({ id: p.id })),
-    ...apparels.map((a) => ({ id: a.id })),
+    ...products.map((p) => ({ id: (p.styleNo && slugify(p.styleNo)) || p.id })),
+    ...apparels.map((a) => ({ id: (a.styleNo && slugify(a.styleNo)) || a.id })),
   ];
 }
 
@@ -57,24 +61,33 @@ async function retryOnce<T>(fn: () => Promise<T>, delayMs = 800): Promise<T> {
 }
 
 const resolveProduct = cache(async (segment: string): Promise<ResolvedProduct | null> => {
-  try {
-    return { kind: 'saree', data: await retryOnce(() => productsApi.get(segment)) };
-  } catch {
-    // fall through to apparel id lookup
-  }
-  try {
-    return { kind: 'apparel', data: await retryOnce(() => apparelsApi.get(segment)) };
-  } catch {
-    // fall through to slug scan
-  }
+  // Try both APIs in parallel with allSettled — no retry here because 404s
+  // are deterministic (retrying a "Product not found" just adds 800ms latency
+  // and produces "unhandledRejection" logs in Next.js for every apparel PDP).
+  const [byProduct, byApparel] = await Promise.allSettled([
+    productsApi.get(segment),
+    apparelsApi.get(segment),
+  ]);
+  if (byProduct.status === 'fulfilled') return { kind: 'saree', data: byProduct.value };
+  if (byApparel.status === 'fulfilled') return { kind: 'apparel', data: byApparel.value };
+
+  // Neither direct-id lookup succeeded — the segment may be a slugified name
+  // (e.g. "mayura-kanjivaram"). Use retryOnce here because the list endpoints
+  // are susceptible to Mongo cold-starts and a 404 on the list is not possible.
   try {
     const [sarees, apparels] = await Promise.all([
       retryOnce(() => productsApi.list()).catch(() => [] as BackendProduct[]),
       retryOnce(() => apparelsApi.list()).catch(() => [] as BackendApparel[]),
     ]);
-    const saree = sarees.find((p) => p.name && slugify(p.name) === segment);
+    const saree = sarees.find((p) =>
+      (p.name && slugify(p.name) === segment) ||
+      (p.styleNo && slugify(p.styleNo.trim()) === segment)
+    );
     if (saree) return { kind: 'saree', data: saree };
-    const apparel = apparels.find((a) => a.name && slugify(a.name) === segment);
+    const apparel = apparels.find((a) =>
+      (a.name && slugify(a.name) === segment) ||
+      (a.styleNo && slugify(a.styleNo.trim()) === segment)
+    );
     if (apparel) return { kind: 'apparel', data: apparel };
     return null;
   } catch {
@@ -142,7 +155,7 @@ export default async function ProductPage({ params }: Props) {
     apparelsApi.list().catch(() => [] as BackendApparel[]),
     categoriesApi.list().catch(() => []),
   ]);
-  if (!resolved) notFound();
+  if (!resolved || resolved.data.status === 'draft') notFound();
   const categoryMap: Record<string, string> = {};
   const apparelCategoryIds = new Set<string>();
   for (const c of categories) {
@@ -161,13 +174,13 @@ export default async function ProductPage({ params }: Props) {
     resolved.kind === 'saree' ? resolved.data : undefined;
   // Exclude products in apparel-type categories from the saree similar-products
   // pool so a kurta added via the Products panel never appears in a saree's rail.
-  const trueSarees = allSarees.filter((p) => !apparelCategoryIds.has(p.category ?? ''));
+  const trueSarees = allSarees.filter((p) => p.status !== 'draft' && !apparelCategoryIds.has(p.category ?? ''));
   // Match on the raw backend records (category / weave ids), then adapt
   // only the matched slice. For apparels this is a strict same-category
   // filter — the Blue Kurta's rail shows other kurtas, nothing else.
   const similar: Saree[] =
     resolved.kind === 'apparel'
-      ? similarApparels(allApparels, resolved.data).map((a) =>
+      ? similarApparels(allApparels.filter((a) => a.status !== 'draft'), resolved.data).map((a) =>
           backendApparelToSaree(a, categoryMap),
         )
       : similarSarees(trueSarees, resolved.data).map((p) =>

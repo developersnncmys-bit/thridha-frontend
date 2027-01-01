@@ -147,8 +147,7 @@ export default function ProductInfo({
       return;
     }
     const proceed = () => {
-      const size = selectedSize ?? undefined;
-      if (!inCart(saree.id, size)) addToCart(saree.id, 1, size, selectedColor?.id, selectedColorImage, saree.productType);
+      if (!inCart(saree.id)) addToCart(saree.id, 1, selectedSize ?? undefined, selectedColor?.id, selectedColorImage, saree.productType);
       openCheckout();
     };
     if (!user) {

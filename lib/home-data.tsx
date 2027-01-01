@@ -142,12 +142,12 @@ export function useHomeCatalog(): Saree[] {
       | { kind: 'apparel'; raw: BackendApparel | BackendProduct; t: number };
     const timestamp = (iso?: string): number => (iso ? new Date(iso).getTime() : 0);
     const tagged: Tagged[] = [
-      ...(products ?? []).map((p): Tagged => ({
+      ...(products ?? []).filter((p) => p.status !== 'draft').map((p): Tagged => ({
         kind: apparelCategoryIds.has(p.category ?? '') ? 'apparel' : 'saree',
         raw: p,
         t: timestamp(p.createdAt),
       })),
-      ...(apparels ?? []).map((a): Tagged => ({ kind: 'apparel', raw: a, t: timestamp(a.createdAt) })),
+      ...(apparels ?? []).filter((a) => a.status !== 'draft').map((a): Tagged => ({ kind: 'apparel', raw: a, t: timestamp(a.createdAt) })),
     ];
     tagged.sort((a, b) => b.t - a.t);
     return tagged.map((x) =>

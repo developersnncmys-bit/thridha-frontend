@@ -146,7 +146,7 @@ export default function FilterRail({
       .get()
       .then(({ categories }) => {
         if (cancelled) return;
-        setFetchedWeaves(categories.filter((c) => c.name).map((c) => c.name));
+        setFetchedWeaves(categories.filter((c) => c.name && c.active !== false).map((c) => c.name));
       })
       .catch(() => {});
     return () => {

@@ -203,11 +203,11 @@ export function slugify(text: string): string {
     .replace(/(^-|-$)/g, '');
 }
 
-// URL segment for a product. Static SAREES entries already have kebab
-// ids so their id doubles as a slug; backend products fall back to the
-// slugified name and only use `id` (e.g. SAR-1045) if the name is empty.
-export function productSlug(saree: Pick<Saree, 'id' | 'name'>): string {
-  return saree.id;
+// URL segment for a product. Prefers the admin-entered styleNo (slugified)
+// so the URL matches what the admin typed. Falls back to the backend id so
+// products without a styleNo still get a stable URL.
+export function productSlug(saree: Pick<Saree, 'id' | 'name' | 'styleNo'>): string {
+  return (saree.styleNo && slugify(saree.styleNo)) || saree.id;
 }
 
 // ── Colorways ─────────────────────────────────────────────────────────────
