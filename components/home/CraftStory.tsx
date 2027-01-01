@@ -34,6 +34,7 @@ export default function CraftStory() {
       rawCategories.filter((c) => c.type === 'apparel').map((c) => c.id).filter(Boolean)
     );
     return (rawProducts ?? [])
+      .filter((p) => p.status !== 'draft')
       .filter((p) => !apparelCategoryIds.has(p.category ?? ''))
       .map((p) => backendToSaree(p));
   }, [rawProducts, rawCategories]);

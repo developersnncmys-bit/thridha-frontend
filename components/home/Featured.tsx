@@ -60,6 +60,7 @@ export default function Featured() {
       categories.filter((c) => c.type === 'apparel').map((c) => c.id).filter(Boolean)
     );
     return (products ?? [])
+      .filter((p) => p.status !== 'draft')
       .filter((p) => !apparelCategoryIds.has(p.category ?? ''))
       .map((p) => backendToSaree(p))
       .filter((s) => !(typeof s.stock === 'number' && s.stock <= 0))

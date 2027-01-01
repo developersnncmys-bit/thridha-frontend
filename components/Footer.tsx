@@ -74,7 +74,7 @@ export default function Footer() {
           <div className="md:col-span-2">
             <div className="text-sm md:text-xs font-semibold tracking-[0.18em] uppercase text-ivory mb-3">Shop</div>
             <ul className="space-y-1.5 text-sm md:text-xs text-ivory/65">
-              <li><Link href="/shop" className="hover:text-ivory">All Products</Link></li>
+              <li><Link href="/shop?type=saree" className="hover:text-ivory">All Products</Link></li>
               <li><Link href="/shop" className="hover:text-ivory">New In</Link></li>
               <li><Link href="/shop?tier=bridal" className="hover:text-ivory">Bridal</Link></li>
               <li><Link href="/shop?tier=festive" className="hover:text-ivory">Festive</Link></li>

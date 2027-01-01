@@ -85,7 +85,7 @@ export default function BagPanel({
           <nav aria-label="Breadcrumb" className="text-xs text-ink/55 mb-3">
             <Link href="/home" className="hover:text-ink">Home</Link>
             <span className="mx-1.5">/</span>
-            <Link href="/shop" className="hover:text-ink">All Products</Link>
+            <Link href="/shop?type=saree" className="hover:text-ink">All Products</Link>
             <span className="mx-1.5">/</span>
             <span className="text-ink">Shopping Bag</span>
           </nav>
@@ -306,7 +306,7 @@ function EmptyState({ openLogin }: { openLogin: () => void }) {
           <nav aria-label="Breadcrumb" className="text-xs text-ink/55 mb-3">
             <Link href="/home" className="hover:text-ink">Home</Link>
             <span className="mx-1.5">/</span>
-            <Link href="/shop" className="hover:text-ink">All Products</Link>
+            <Link href="/shop?type=saree" className="hover:text-ink">All Products</Link>
             <span className="mx-1.5">/</span>
             <span className="text-ink">Shopping Bag</span>
           </nav>

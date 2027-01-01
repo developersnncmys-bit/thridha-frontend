@@ -185,6 +185,7 @@ export default function BestSellers() {
     if (categoryTabs.length === 0) return [];
     const visibleCategories = new Set(categoryTabs);
     return (rawApparels ?? [])
+      .filter((a) => a.status !== 'draft')
       .map((a) => backendApparelToSaree(a, categoryMap))
       .filter((s) => !(typeof s.stock === 'number' && s.stock <= 0))
       .filter((s) => visibleCategories.has((s.weave ?? '').trim()));

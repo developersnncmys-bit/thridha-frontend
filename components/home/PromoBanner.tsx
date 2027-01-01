@@ -203,7 +203,7 @@ export default function PromoBanner() {
   // apparel still render — they just show no image and no starting
   // price, and still filter correctly when clicked.
   const apparelFallback = useMemo<TileData[]>(() => {
-    const pool = rawApparels ?? [];
+    const pool = (rawApparels ?? []).filter((a) => a.status !== 'draft');
     return apparelFallbackBands.map((band) => {
       const inBand = pool.filter((a) => {
         const p = Number(a.price) || 0;
