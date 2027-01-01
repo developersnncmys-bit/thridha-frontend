@@ -31,7 +31,7 @@ export default function PressStrip() {
       saree: s,
       stock: typeof s.stock === 'number' ? s.stock : 5,
     });
-    const isApparel = (s: Saree) => /^(AP|TDRS)-/i.test(s.id);
+    const isApparel = (s: Saree) => s.productType === 'apparel';
     const sarees = catalog.filter((s) => qualify(s) && !isApparel(s)).slice(0, 5).map(toItem);
     const kurtis = catalog.filter((s) => qualify(s) && isApparel(s)).slice(0, 5).map(toItem);
     return [...sarees, ...kurtis];

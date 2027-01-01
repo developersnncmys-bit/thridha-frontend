@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect } from 'react';
-import { SAREES, formatINR, productSlug } from '@/lib/sarees';
+import { type Saree, formatINR, productSlug } from '@/lib/sarees';
 import { getProductHero } from '@/lib/product-images';
 import { useShop } from '@/lib/shop-store';
 import { useCartDrawer } from '@/lib/cart-drawer';
@@ -33,7 +33,7 @@ export default function CartDrawer() {
   }, [open, closeCart]);
 
   useEffect(() => { if (open && hydrated) void refreshInventory(); }, [open, hydrated, refreshInventory]);
-  type CartLine = { saree: (typeof SAREES)[number]; qty: number; size: string | undefined; colorId: string | undefined; colorImage: string | undefined };
+  type CartLine = { saree: Saree; qty: number; size: string | undefined; colorId: string | undefined; colorImage: string | undefined };
   const items: CartLine[] = cart
     .map<CartLine | null>((c) => {
       const saree = getProduct(c.productId);

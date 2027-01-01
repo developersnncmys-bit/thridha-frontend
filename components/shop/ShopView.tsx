@@ -12,8 +12,11 @@ import {
 import type { Tier, Weave } from '@/lib/sarees';
 import {
   productsApi,
+  apparelsApi,
   storefrontInitApi,
   backendToSaree,
+  backendApparelToSaree,
+  type BackendApparel,
   type BackendOccasion,
   type BackendPriceBucket,
 } from '@/lib/api';
@@ -203,17 +206,29 @@ export default function ShopView({
   useEffect(() => {
     if (initialCatalog) return;
     let cancelled = false;
-    // Batch: products + storefront init (categories, occasions, price
-    // buckets) in two parallel requests. Price buckets feed the Price
-    // filter rail so admin changes flow through without a code change.
-    Promise.all([productsApi.list(), storefrontInitApi.get().catch(() => ({ categories: [], occasions: [], banners: [], priceBuckets: [], coupons: [] }))])
-      .then(([rows, init]) => {
+    Promise.all([
+      productsApi.list(),
+      apparelsApi.list().catch(() => [] as BackendApparel[]),
+      storefrontInitApi.get().catch(() => ({ categories: [], occasions: [], banners: [], priceBuckets: [], coupons: [] })),
+    ])
+      .then(([sareeRows, apparelRows, init]) => {
         if (cancelled) return;
         const categoryMap: Record<string, string> = {};
+        const apparelCategoryIds = new Set<string>();
         for (const c of init.categories) {
           if (c.id && c.name) categoryMap[c.id] = c.name;
+          if (c.type === 'apparel' && c.id) apparelCategoryIds.add(c.id);
         }
-        setCatalog(rows.map((p) => backendToSaree(p, categoryMap)));
+        const catalog = [
+          ...apparelRows.map((a) => backendApparelToSaree(a, categoryMap)),
+          ...sareeRows
+            .filter((p) => apparelCategoryIds.has(p.category ?? ''))
+            .map((p) => backendApparelToSaree(p as unknown as BackendApparel, categoryMap)),
+          ...sareeRows
+            .filter((p) => !apparelCategoryIds.has(p.category ?? ''))
+            .map((p) => backendToSaree(p, categoryMap)),
+        ];
+        setCatalog(catalog);
         setOccasions(init.occasions);
         setPriceBuckets(init.priceBuckets);
       })
@@ -304,12 +319,10 @@ export default function ShopView({
   const filtered = useMemo(() => {
     let items: Saree[] = (catalog ?? []).slice();
 
-    // Type filter runs first — cheapest discriminator by far (id prefix
-    // check, no field lookups). Apparels carry TDRS- ids (legacy: AP-).
     if (filters.type === 'saree') {
-      items = items.filter((s) => !/^(AP|TDRS)-/i.test(s.id));
+      items = items.filter((s) => s.productType === 'saree');
     } else if (filters.type === 'apparel') {
-      items = items.filter((s) => /^(AP|TDRS)-/i.test(s.id));
+      items = items.filter((s) => s.productType === 'apparel');
     }
     if (filters.tiers.length) {
       items = items.filter((s) => filters.tiers.includes(s.tier));

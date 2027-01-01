@@ -17,7 +17,7 @@ export default function ProductAccordion({
   saree,
   backendProduct,
 }: {
-  saree: { id: string };
+  saree: { id: string; productType?: 'saree' | 'apparel' };
   // Passed from the server page component — the product was already fetched
   // server-side so we skip the client-side GET /products/:id call entirely.
   backendProduct?: BackendProduct;
@@ -31,8 +31,8 @@ export default function ProductAccordion({
     let cancelled = false;
 
     // Only fetch the product if the server didn't hand it to us, and only
-    // for sarees — apparels (TDRS- / AP-) don't have a /products/:id entry.
-    if (!backendProduct && !/^(AP|TDRS)-/i.test(saree.id)) {
+    // for sarees — apparels don't have a /products/:id entry.
+    if (!backendProduct && saree.productType !== 'apparel') {
       productsApi
         .get(saree.id)
         .then((p) => { if (!cancelled) setBackend(p); })

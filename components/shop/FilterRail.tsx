@@ -43,7 +43,7 @@ export type FilterState = {
   q: string; // free-text search from the navbar
   // Product type filter driven by `?type=saree|apparel`. null = show
   // both catalogues merged (the default /shop view). Applied by id
-  // prefix — apparels carry `TDRS-` ids from the backend generator (legacy: `AP-`).
+  // type — use s.productType === 'apparel', not ID-prefix sniffing.
   type: 'saree' | 'apparel' | null;
 };
 

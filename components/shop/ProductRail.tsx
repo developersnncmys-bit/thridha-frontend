@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { SAREES, type Saree } from '@/lib/sarees';
+import { type Saree } from '@/lib/sarees';
 import ProductCard from './ProductCard';
 import { usePathname } from 'next/navigation';
 
@@ -29,11 +29,7 @@ const railScrollKey =
   `product-rail:${pathname}:${title}`;
 
 
-  const items: Saree[] = sarees
-    ? sarees
-    : (ids ?? [])
-        .map((id) => SAREES.find((s) => s.id === id))
-        .filter((s): s is (typeof SAREES)[number] => Boolean(s));
+  const items: Saree[] = sarees ?? [];
 
         useEffect(() => {
   const el = railRef.current;

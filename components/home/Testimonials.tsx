@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { SAREES, formatINR, productSlug, type Saree } from '@/lib/sarees';
+import { formatINR, productSlug, type Saree } from '@/lib/sarees';
 import { cloudinaryUrl } from '@/lib/api';
 import { useHomeCatalog } from '@/lib/home-data';
 
@@ -75,14 +75,9 @@ export default function Testimonials() {
     [catalog],
   );
 
-  // Build the render list: one card per review slot, matched to a
-  // bestseller when available (cycled if there are fewer than 3), or
-  // the static SAREES entry named in the review as the last fallback.
   const cards = reviews
     .map((r, i) => {
-      const chosen = bestsellers.length
-        ? bestsellers[i % bestsellers.length]
-        : SAREES.find((s) => s.id === r.productId);
+      const chosen = bestsellers.length ? bestsellers[i % bestsellers.length] : null;
       if (!chosen) return null;
       return { review: r, product: chosen };
     })

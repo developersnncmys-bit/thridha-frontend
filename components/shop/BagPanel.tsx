@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
-import { SAREES, formatINR, productSlug } from '@/lib/sarees';
+import { type Saree, formatINR, productSlug } from '@/lib/sarees';
 import { getProductHero } from '@/lib/product-images';
 import { useShop } from '@/lib/shop-store';
 import { useLoginModal } from '@/lib/login-modal';
@@ -36,11 +36,11 @@ export default function BagPanel({
   };
 
   useEffect(() => { if (hydrated) void refreshInventory(); }, [hydrated, refreshInventory]);
-  type CartLine = { saree: (typeof SAREES)[number]; qty: number; size: string | undefined };
+  type CartLine = { saree: Saree; qty: number; size: string | undefined; colorId: string | undefined };
   const items: CartLine[] = cart
     .map<CartLine | null>((c) => {
       const saree = getProduct(c.productId);
-      return saree ? { saree, qty: c.quantity, size: c.size } : null;
+      return saree ? { saree, qty: c.quantity, size: c.size, colorId: c.colorId } : null;
     })
     .filter((x): x is CartLine => x !== null);
 
@@ -115,14 +115,33 @@ export default function BagPanel({
         ) : (
           <div className="flex flex-col lg:flex-row gap-8">
             <ul className="flex-1 border border-ink/10 divide-y divide-ink/10 bg-ivory">
-              {items.map(({ saree, qty, size }) => {
-                // Per-size cap for apparel lines so the +/- stepper
-                // can't push past that specific size's inventory.
-                const lineMaxStock = size
-                  ? saree.sizes?.find((s) => s.size === size)?.stock ?? 0
-                  : saree.stock;
+              {items.map(({ saree, qty, size, colorId }) => {
+                // Per-size cap for apparel lines — colour-variant apparels
+                // store stock in colorSizes[*].sizes[*], not the top-level sizes[].
+                const lineMaxStock = (() => {
+                  if (!size) return saree.stock;
+                  if (colorId && Array.isArray(saree.colorSizes) && saree.colorSizes.length > 0) {
+                    const target = colorId.toLowerCase();
+                    const cs = saree.colorSizes.find(
+                      (c) => c.color.split('|')[0].trim().toLowerCase() === target,
+                    );
+                    const csStock = cs?.sizes.find((s) => s.size === size)?.stock;
+                    if (csStock !== undefined) return csStock;
+                  }
+                  return saree.sizes?.find((s) => s.size === size)?.stock ?? 0;
+                })();
+                const unitPrice = (() => {
+                  if (colorId && Array.isArray(saree.colorSizes) && saree.colorSizes.length > 0) {
+                    const target = colorId.toLowerCase();
+                    const cs = saree.colorSizes.find(
+                      (c) => c.color.split('|')[0].trim().toLowerCase() === target,
+                    );
+                    if (cs?.price) return cs.price;
+                  }
+                  return saree.price;
+                })();
                 return (
-                <li key={`${saree.id}::${size ?? ''}`} className="flex gap-4 lg:gap-6 p-4 lg:p-6">
+                <li key={`${saree.id}::${size ?? ''}::${colorId ?? ''}`} className="flex gap-4 lg:gap-6 p-4 lg:p-6">
                   <Link
                     href={`/shop/${productSlug(saree)}`}
                     className="relative w-24 h-32 lg:w-28 lg:h-36 shrink-0 overflow-hidden bg-bone"
@@ -156,8 +175,8 @@ export default function BagPanel({
                       <div className="flex flex-col gap-1">
                         {lineMaxStock === 0 ? <span className="text-xs font-semibold text-red-600">Out of stock — no longer available</span> : <QtyStepper
                           qty={qty}
-                          onMinus={() => updateCartQty(saree.id, qty - 1, size)}
-                          onPlus={() => updateCartQty(saree.id, qty + 1, size)}
+                          onMinus={() => updateCartQty(saree.id, qty - 1, size, colorId)}
+                          onPlus={() => updateCartQty(saree.id, qty + 1, size, colorId)}
                           max={lineMaxStock}
                         />}
                         {typeof lineMaxStock === 'number' && lineMaxStock > 0 && qty >= lineMaxStock && (
@@ -168,11 +187,11 @@ export default function BagPanel({
                       </div>
                       <div className="flex items-baseline gap-4">
                         <span className="text-base font-bold text-ink tabular-nums">
-                          {formatINR(saree.price * qty)}
+                          {formatINR(unitPrice * qty)}
                         </span>
                         <button
                           type="button"
-                          onClick={() => removeFromCart(saree.id, size)}
+                          onClick={() => removeFromCart(saree.id, size, colorId)}
                           aria-label={`Remove ${saree.name}${size ? ` (${size})` : ''}`}
                           className="text-xs font-medium text-ink/55 hover:text-maroon underline underline-offset-2"
                         >

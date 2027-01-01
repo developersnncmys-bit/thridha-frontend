@@ -225,7 +225,7 @@ export default function SizeGuideModal({
                 <a href="mailto:care@thridhavarnam.com" className="text-ink font-semibold hover:text-maroon">
                   care@thridhavarnam.com
                 </a>{' '}
-                or +91 99005 66466.
+                or +91 99495 28787.
               </p>
             </>
           ) : (

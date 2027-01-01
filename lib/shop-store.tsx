@@ -10,19 +10,23 @@ import {
   useRef,
   type ReactNode,
 } from 'react';
-import { SAREES, type Saree } from './sarees';
+import { type Saree } from './sarees';
 import {
   productsApi,
   apparelsApi,
   backendToSaree,
   backendApparelToSaree,
+  type BackendApparel,
 } from './api';
 
-// Id-prefix convention agreed with the backend: sarees are `SAR-...`,
-// apparels are `TDRS-...` (legacy items may carry `AP-`). Used to route
-// cart/PDP lookups to the correct endpoint without a second round-trip.
+// Cart items are stored as raw {productId, quantity} in localStorage —
+// no productType field is available at hydration time. This is the ONE
+// legitimate place to sniff the ID prefix: to route availability checks
+// to /products vs /apparels without a second round-trip.
+// For display-layer filtering (ShopView, home rails) use s.productType instead.
 function isApparelId(id: string): boolean {
-  return /^(AP|TDRS)-/i.test(id);
+  // Matches AP-XXX (old apparel), TDRS-XXX (old auto-generated), and TDRSxxxx (new, no hyphen).
+  return /^AP-|^TDRS/i.test(id);
 }
 
 // Cart lines are keyed by (productId, size). Sarees have no size, so
@@ -31,7 +35,10 @@ function isApparelId(id: string): boolean {
 // creates two separate lines. Legacy localStorage payloads from before
 // this field was added read back as { productId, quantity } with
 // `size: undefined`, which matches the saree lookup path.
-export type CartItem = { productId: string; quantity: number; size?: string; colorId?: string; colorImage?: string };
+// `productType` is optional for backward-compat with localStorage payloads
+// written before this field existed. Always set it on new cart additions so
+// the availability routing in refreshInventory never has to guess from the ID.
+export type CartItem = { productId: string; quantity: number; size?: string; colorId?: string; colorImage?: string; productType?: 'saree' | 'apparel' };
 
 // Match helper used by every cart op: a line matches when both the id
 // AND the size match. `size === undefined` for sarees matches `size:
@@ -104,10 +111,8 @@ type ShopContextValue = ShopState & {
   refreshInventory: () => Promise<boolean>;
   wishlistCount: number;
 
-  // Look up a saree by id — checks fetched backend products first, then
-  // falls back to the static SAREES catalog. Every cart / bag / checkout
-  // consumer should route through this so backend products (id = SAR-XXX)
-  // don't disappear from the UI.
+  // Look up a product by id. Checks live inventory state first, then the
+  // full backend catalog. Returns undefined when the product no longer exists.
   getProduct: (id: string) => Saree | undefined;
 
   // Cart — all ops take an optional `size` so apparel lines target the
@@ -115,7 +120,7 @@ type ShopContextValue = ShopState & {
   // sites working unchanged). `inCart(id)` without a size on an apparel
   // returns true if ANY size of that apparel is in the bag — used for
   // display-only "any colour in bag?" checks.
-  addToCart: (productId: string, qty?: number, size?: string, colorId?: string, colorImage?: string) => void;
+  addToCart: (productId: string, qty?: number, size?: string, colorId?: string, colorImage?: string, productType?: 'saree' | 'apparel') => void;
   removeFromCart: (productId: string, size?: string, colorId?: string) => void;
   updateCartQty: (productId: string, qty: number, size?: string, colorId?: string) => void;
   inCart: (productId: string, size?: string, colorId?: string) => boolean;
@@ -206,21 +211,43 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     setInventoryState("checking");
     try {
       const ids = [...new Set(cart.map(i => i.productId))];
-      // Split by id prefix so sarees hit /products/availability and
-      // apparels hit /apparels/availability. Running both in parallel
-      // keeps the refresh under one network round-trip; an empty list
-      // on either side short-circuits that endpoint.
-      const sareeIds = ids.filter((id) => !isApparelId(id));
-      const apparelIds = ids.filter((id) => isApparelId(id));
+      // Route each id to the correct availability endpoint. Prefer the
+      // stored productType (set when the item was added to cart) so custom
+      // style IDs like TDRS14 (no hyphen) are handled correctly. Fall back
+      // to the ID-prefix heuristic only for legacy localStorage items that
+      // predate the productType field.
+      const resolveType = (id: string) => {
+        const item = cart.find((i) => i.productId === id);
+        if (item?.productType) return item.productType;
+        return isApparelId(id) ? 'apparel' : 'saree';
+      };
+      const sareeIds = ids.filter((id) => resolveType(id) !== 'apparel');
+      const apparelIds = ids.filter((id) => resolveType(id) === 'apparel');
       const [sareeRows, apparelRows] = await Promise.all([
         sareeIds.length ? productsApi.availability(sareeIds) : Promise.resolve([]),
         apparelIds.length ? apparelsApi.availability(apparelIds) : Promise.resolve([]),
+      ]);
+      // Cross-API fallbacks handle two scenarios:
+      // 1. Apparel-typed IDs (by productType) that live in Products API — e.g. kurtis
+      //    added via the Products admin panel with an apparel category.
+      // 2. Legacy cart items that pre-date the productType field AND have IDs without
+      //    the TDRS-/AP- hyphen (e.g. TDRS15). isApparelId returns false for these,
+      //    so they go to productsApi first. If not found there, try apparelsApi.
+      const apparelFoundIds = new Set(apparelRows.map((r: { id: string }) => r.id));
+      const apparelFallbackIds = apparelIds.filter((id) => !apparelFoundIds.has(id));
+      const sareeFoundIds = new Set(sareeRows.map((r: { id: string }) => r.id));
+      const sareeFallbackIds = sareeIds.filter((id) => !sareeFoundIds.has(id));
+      const [apparelFallbackRows, sareeFallbackRows] = await Promise.all([
+        apparelFallbackIds.length ? productsApi.availability(apparelFallbackIds) : Promise.resolve([]),
+        sareeFallbackIds.length ? apparelsApi.availability(sareeFallbackIds) : Promise.resolve([]),
       ]);
       if (seq !== requestId.current || key !== JSON.stringify(cartRef.current)) return false;
       const next: Record<string, Saree | null> = {};
       for (const id of ids) next[id] = null;
       for (const row of sareeRows) next[row.id] = backendToSaree(row);
       for (const row of apparelRows) next[row.id] = backendApparelToSaree(row);
+      for (const row of apparelFallbackRows) next[row.id] = backendApparelToSaree(row as unknown as BackendApparel);
+      for (const row of sareeFallbackRows) next[row.id] = backendApparelToSaree(row);
       setLiveProducts(next);
       setInventoryState("ready");
       return cart.length > 0 && cart.every((i) => {
@@ -244,13 +271,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const getProduct = useCallback(
     (id: string): Saree | undefined => {
       if (id in liveProducts) {
-        // liveProducts[id] is null when the backend availability check
-        // confirmed the product no longer exists (deleted from admin).
-        // Return undefined — spreading SAREES[0] as a fallback injects
-        // phantom MRP/badges from an unrelated product onto the stub.
         return liveProducts[id] ?? undefined;
       }
-      return backendCatalog.find((s) => s.id === id) ?? SAREES.find((s) => s.id === id);
+      return backendCatalog.find((s) => s.id === id);
     },
     [backendCatalog, liveProducts],
   );
@@ -313,7 +336,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   // inventory tracking keep working. A known 0 or negative stock blocks
   // the add outright with an OOS toast.
   const addToCart = useCallback(
-    (productId: string, qty = 1, size?: string, colorId?: string, colorImage?: string) => {
+    (productId: string, qty = 1, size?: string, colorId?: string, colorImage?: string, productType?: 'saree' | 'apparel') => {
       const product = getProduct(productId);
       // Per-size stock cap: apparel sizes carry their own stock, so an
       // L-kurta's cap is L's stock (not the aggregate sum across all
@@ -352,7 +375,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
           ? s.cart.map((i) =>
               matchesLine(i, productId, size, colorId) ? { ...i, quantity: finalQty } : i,
             )
-          : [...s.cart, { productId, quantity: finalQty, ...(size ? { size } : {}), ...(colorId ? { colorId } : {}), ...(colorImage ? { colorImage } : {}) }];
+          : [...s.cart, { productId, quantity: finalQty, ...(size ? { size } : {}), ...(colorId ? { colorId } : {}), ...(colorImage ? { colorImage } : {}), ...(productType ? { productType } : {}) }];
         return { ...s, cart };
       });
 

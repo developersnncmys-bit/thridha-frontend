@@ -128,24 +128,32 @@ export function useHomeData() {
 // — should read from THIS instead of merging the two raw lists itself,
 // otherwise a kurta added today sits behind a saree added six months ago.
 export function useHomeCatalog(): Saree[] {
-  const { products, apparels } = useHomeData();
+  const { products, apparels, categories } = useHomeData();
   return useMemo(() => {
     if (!products && !apparels) return [];
-    // Tag the raw records so the adapter choice is a one-line check
-    // instead of an id-prefix sniff. Both sources' createdAt comes from
-    // Mongoose timestamps; missing values sort last so legacy records
-    // without a timestamp don't jump to the front of the rail.
+    // Products whose admin category is tagged 'apparel' (kurtis added via the
+    // Products panel instead of the Apparels panel) must be treated as apparels
+    // so they don't bleed into saree-only rails or the ?type=saree filter.
+    const apparelCategoryIds = new Set(
+      categories.filter((c) => c.type === 'apparel').map((c) => c.id).filter(Boolean)
+    );
     type Tagged =
       | { kind: 'saree'; raw: BackendProduct; t: number }
-      | { kind: 'apparel'; raw: BackendApparel; t: number };
+      | { kind: 'apparel'; raw: BackendApparel | BackendProduct; t: number };
     const timestamp = (iso?: string): number => (iso ? new Date(iso).getTime() : 0);
     const tagged: Tagged[] = [
-      ...(products ?? []).map((p): Tagged => ({ kind: 'saree', raw: p, t: timestamp(p.createdAt) })),
+      ...(products ?? []).map((p): Tagged => ({
+        kind: apparelCategoryIds.has(p.category ?? '') ? 'apparel' : 'saree',
+        raw: p,
+        t: timestamp(p.createdAt),
+      })),
       ...(apparels ?? []).map((a): Tagged => ({ kind: 'apparel', raw: a, t: timestamp(a.createdAt) })),
     ];
     tagged.sort((a, b) => b.t - a.t);
     return tagged.map((x) =>
-      x.kind === 'saree' ? backendToSaree(x.raw) : backendApparelToSaree(x.raw),
+      x.kind === 'saree'
+        ? backendToSaree(x.raw as BackendProduct)
+        : backendApparelToSaree(x.raw as unknown as BackendApparel),
     );
-  }, [products, apparels]);
+  }, [products, apparels, categories]);
 }

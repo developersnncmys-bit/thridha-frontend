@@ -18,8 +18,14 @@ import ProductDetail from '@/components/shop/ProductDetail';
 // Unknown ids (new products added after the last deploy) still render
 // on-demand via the default dynamicParams=true fallback.
 export async function generateStaticParams() {
-  const products = await productsApi.list().catch(() => []);
-  return products.map((p) => ({ id: p.id }));
+  const [products, apparels] = await Promise.all([
+    productsApi.list().catch(() => []),
+    apparelsApi.list().catch(() => [] as BackendApparel[]),
+  ]);
+  return [
+    ...products.map((p) => ({ id: p.id })),
+    ...apparels.map((a) => ({ id: a.id })),
+  ];
 }
 
 type Props = { params: Promise<{ id: string }> };
@@ -138,8 +144,10 @@ export default async function ProductPage({ params }: Props) {
   ]);
   if (!resolved) notFound();
   const categoryMap: Record<string, string> = {};
+  const apparelCategoryIds = new Set<string>();
   for (const c of categories) {
     if (c.id && c.name) categoryMap[c.id] = c.name;
+    if (c.type === 'apparel' && c.id) apparelCategoryIds.add(c.id);
   }
   const saree =
     resolved.kind === 'apparel'
@@ -151,6 +159,9 @@ export default async function ProductPage({ params }: Props) {
   // instead of rendering them with blank values.
   const backendProduct =
     resolved.kind === 'saree' ? resolved.data : undefined;
+  // Exclude products in apparel-type categories from the saree similar-products
+  // pool so a kurta added via the Products panel never appears in a saree's rail.
+  const trueSarees = allSarees.filter((p) => !apparelCategoryIds.has(p.category ?? ''));
   // Match on the raw backend records (category / weave ids), then adapt
   // only the matched slice. For apparels this is a strict same-category
   // filter — the Blue Kurta's rail shows other kurtas, nothing else.
@@ -159,7 +170,7 @@ export default async function ProductPage({ params }: Props) {
       ? similarApparels(allApparels, resolved.data).map((a) =>
           backendApparelToSaree(a, categoryMap),
         )
-      : similarSarees(allSarees, resolved.data).map((p) =>
+      : similarSarees(trueSarees, resolved.data).map((p) =>
           backendToSaree(p, categoryMap),
         );
   return (

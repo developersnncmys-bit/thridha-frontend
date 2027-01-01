@@ -3,60 +3,11 @@
 import { useMemo } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { SAREES, formatINR, productSlug, type Saree } from '@/lib/sarees';
+import { formatINR, productSlug, type Saree } from '@/lib/sarees';
 import { cloudinaryUrl } from '@/lib/api';
 import { useHomeCatalog } from '@/lib/home-data';
 
-type Post = {
-  image: string;
-  productId: string;
-  likes: string;
-  caption: string;
-  span?: 'large';
-};
 
-// Fallback posts. Used only when the backend returns no products
-// flagged `new_in` (or the fetch fails). Kept small so the grid stays
-// balanced on cold load.
-const fallbackPosts: Post[] = [
-  {
-    image: '/photos/pexels-manishjangid-28943670.webp',
-    productId: 'banarasi-raktarani',
-    likes: '12.4k',
-    caption: 'A pink Banarasi · The Raktarani for Diwali week.',
-    span: 'large',
-  },
-  {
-    image: '/photos/pexels-manishjangid-28943594.webp',
-    productId: 'fancy-haldi',
-    likes: '8.2k',
-    caption: 'Twilight teal — the Sandhya Drape.',
-  },
-  {
-    image: '/photos/pexels-manishjangid-28943589.webp',
-    productId: 'kanjivaram-mayura',
-    likes: '6.7k',
-    caption: 'The peacock pallu, petni-joined.',
-  },
-  {
-    image: '/photos/pexels-manishjangid-28943651.webp',
-    productId: 'patola-rasleela',
-    likes: '9.1k',
-    caption: 'Eleven months on the loom.',
-  },
-  {
-    image: '/photos/pexels-manishjangid-28943586.webp',
-    productId: 'banarasi-jamawar',
-    likes: '5.3k',
-    caption: 'Cut-work jamawar in deep jamuni.',
-  },
-  {
-    image: '/photos/pexels-darkmodecinema-19567963.webp',
-    productId: 'mysore-chandrika',
-    likes: '7.8k',
-    caption: 'Moonlight ivory · KSIC tested.',
-  },
-];
 
 // Cycled through the backend new-arrival tiles as pseudo-social-proof.
 // Editorial device, not real Instagram engagement.
@@ -155,7 +106,7 @@ export default function InstagramFeed() {
   // "kurta") and sarees (non-apparel items). Prefer new_in-flagged products
   // first, then fill from whatever is in stock.
   const { kurtaTiles, sareeTiles } = useMemo(() => {
-    const isApparel = (s: Saree) => /^(AP|TDRS)-/i.test(s.id);
+    const isApparel = (s: Saree) => s.productType === 'apparel';
 
     function pick3(pool: Saree[]): Saree[] {
       const inStock = pool.filter((s) => s.stock === undefined || s.stock > 0);
@@ -170,10 +121,8 @@ export default function InstagramFeed() {
     };
   }, [catalog]);
 
-  const hasBackend = kurtaTiles.length > 0 || sareeTiles.length > 0;
-
   // Kurtas first, sarees second — 3 + 3 = 6 tiles. First tile is large.
-  const backendTiles = [...kurtaTiles, ...sareeTiles].map((product, i) => ({
+  const tiles = [...kurtaTiles, ...sareeTiles].map((product, i) => ({
     product,
     image: product.image,
     likes: LIKES_CYCLE[i % LIKES_CYCLE.length],
@@ -181,23 +130,6 @@ export default function InstagramFeed() {
     span: i === 0 ? ('large' as const) : undefined,
     keyLabel: `backend-${product.id}`,
   }));
-
-  const fallbackTiles = fallbackPosts
-    .map((p, i) => {
-      const product = SAREES.find((s) => s.id === p.productId);
-      if (!product) return null;
-      return {
-        product,
-        image: p.image,
-        likes: p.likes,
-        caption: p.caption,
-        span: p.span,
-        keyLabel: `fallback-${i}`,
-      };
-    })
-    .filter((t): t is NonNullable<typeof t> => Boolean(t));
-
-  const tiles = hasBackend ? backendTiles : fallbackTiles;
 
   return (
     <section className="bg-bone py-10 md:py-14">

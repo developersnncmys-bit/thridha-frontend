@@ -3,7 +3,7 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { SAREES, formatINR } from '@/lib/sarees';
+import { type Saree, formatINR } from '@/lib/sarees';
 import { getProductHero } from '@/lib/product-images';
 import { useShop } from '@/lib/shop-store';
 import { useAddresses } from '@/lib/addresses';
@@ -25,7 +25,7 @@ import { openRazorpayCheckout } from '@/lib/razorpay';
 
 type ShipMethod = 'standard' | 'express';
 type PayMethod = 'upi' | 'card' | 'netbanking';
-type OrderItem = { saree: (typeof SAREES)[number]; qty: number; size: string | undefined; colorId?: string; colorImage?: string };
+type OrderItem = { saree: Saree; qty: number; size: string | undefined; colorId?: string; colorImage?: string };
 
 const EXPRESS_FEE = 500;
 
@@ -393,7 +393,7 @@ export default function CheckoutPopup() {
           <Header onClose={handleClose} brand="THRIDHA VARNAM" />
           <div className="p-8 text-center">
             <div className="text-sm font-bold text-ink">Your bag is empty.</div>
-            <p className="mt-1.5 text-xs text-ink/65">Add a saree to begin checkout.</p>
+            <p className="mt-1.5 text-xs text-ink/65">Add items to your bag to begin checkout.</p>
             <Link
               href="/shop"
               onClick={handleClose}

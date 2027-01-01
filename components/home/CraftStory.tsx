@@ -27,12 +27,16 @@ function priceRangeText(o: BackendOccasion): string {
 }
 
 export default function CraftStory() {
-  const { products: rawProducts, occasions: rawOccasions } = useHomeData();
+  const { products: rawProducts, occasions: rawOccasions, categories: rawCategories } = useHomeData();
 
-  const catalog = useMemo<Saree[]>(
-    () => (rawProducts ?? []).map((p) => backendToSaree(p)),
-    [rawProducts],
-  );
+  const catalog = useMemo<Saree[]>(() => {
+    const apparelCategoryIds = new Set(
+      rawCategories.filter((c) => c.type === 'apparel').map((c) => c.id).filter(Boolean)
+    );
+    return (rawProducts ?? [])
+      .filter((p) => !apparelCategoryIds.has(p.category ?? ''))
+      .map((p) => backendToSaree(p));
+  }, [rawProducts, rawCategories]);
   const occasions = useMemo<BackendOccasion[]>(
     () => rawOccasions.filter((o) => o.name),
     [rawOccasions],

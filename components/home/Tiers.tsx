@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { TIERS, SAREES, formatINR, type Tier } from '@/lib/sarees';
+import { TIERS, formatINR, type Tier } from '@/lib/sarees';
 import { type BackendOccasion } from '@/lib/api';
 import { useHomeData } from '@/lib/home-data';
 
@@ -13,9 +13,7 @@ const tierImages: Partial<Record<Tier, string>> = {
 };
 
 const tierImageFor = (tier: Tier) =>
-  tierImages[tier] ??
-  SAREES.find((s) => s.tier === tier)?.image ??
-  '/images/c2.jpg';
+  tierImages[tier] ?? '/images/c2.jpg';
 
 const fallbackOrder: Tier[] = ['everyday', 'festive', 'bridal'];
 

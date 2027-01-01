@@ -4,7 +4,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import clsx from 'clsx';
-import { SAREES, formatINR, TIERS, productSlug, type Saree } from '@/lib/sarees';
+import { formatINR, TIERS, productSlug, type Saree } from '@/lib/sarees';
 import { useShop } from '@/lib/shop-store';
 import { backendToSaree, cloudinaryUrl, type BackendBanner } from '@/lib/api';
 import { useHomeData } from '@/lib/home-data';
@@ -71,15 +71,7 @@ export default function Hero() {
 
   const slides: Saree[] = useMemo(() => {
     return featuredIds
-      .map((id) => {
-        const staticEntry = SAREES.find((s) => s.id === id);
-        const live = liveById[id];
-        if (!staticEntry && !live) return null;
-        if (!live) return staticEntry!;
-        // Merge: static provides display fallbacks (image path, palette,
-        // details), live overwrites the fields the admin actually edits.
-        return { ...(staticEntry ?? ({} as Saree)), ...live };
-      })
+      .map((id) => liveById[id] ?? null)
       .filter((s): s is Saree => Boolean(s));
   }, [liveById]);
 

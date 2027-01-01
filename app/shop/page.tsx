@@ -49,15 +49,25 @@ async function loadShop(): Promise<{
   ]);
   const categoryMap: Record<string, string> = {};
   const apparelWeaveNames: string[] = [];
+  const apparelCategoryIds = new Set<string>();
   for (const c of init.categories) {
     if (c.id && c.name) categoryMap[c.id] = c.name;
-    if (c.type === 'apparel' && c.name) apparelWeaveNames.push(c.name);
+    if (c.type === 'apparel' && c.id) {
+      apparelCategoryIds.add(c.id);
+      if (c.name) apparelWeaveNames.push(c.name);
+    }
   }
-  // Apparels first in the catalog so a "new in apparels" lands on page 1
-  // of a mixed browse; the sort rail can overrule this at any time.
+  // Products whose admin category is tagged 'apparel' (e.g. kurtis that were
+  // added via the Products panel instead of the Apparels panel) must be
+  // treated as apparels so they don't leak into the ?type=saree filter.
   const catalog = [
     ...apparelRows.map((a) => backendApparelToSaree(a, categoryMap)),
-    ...sareeRows.map((p) => backendToSaree(p, categoryMap)),
+    ...sareeRows
+      .filter((p) => apparelCategoryIds.has(p.category ?? ''))
+      .map((p) => backendApparelToSaree(p as unknown as BackendApparel, categoryMap)),
+    ...sareeRows
+      .filter((p) => !apparelCategoryIds.has(p.category ?? ''))
+      .map((p) => backendToSaree(p, categoryMap)),
   ];
   return {
     catalog,

@@ -11,12 +11,14 @@ export default function AddToCartButton({
   variant = 'primary',
   className = '',
   qty = 1,
+  productType,
   children,
 }: {
   productId: string;
   variant?: Variant;
   className?: string;
   qty?: number;
+  productType?: 'saree' | 'apparel';
   children?: React.ReactNode;
 }) {
   const { addToCart, inCart, hydrated } = useShop();
@@ -26,7 +28,7 @@ export default function AddToCartButton({
   const handle = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    addToCart(productId, qty);
+    addToCart(productId, qty, undefined, undefined, undefined, productType);
     setJustAdded(true);
     window.setTimeout(() => setJustAdded(false), 1500);
   };

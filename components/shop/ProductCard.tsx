@@ -2,14 +2,12 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
-import { SAREES, BADGE_LABEL, type BadgeKind, formatINR, productSlug } from '@/lib/sarees';
+import { type Saree, BADGE_LABEL, type BadgeKind, formatINR, productSlug } from '@/lib/sarees';
 import { getProductHero } from '@/lib/product-images';
 import { PRODUCT_BLUR_DATA_URL } from '@/lib/image-blur';
 import WishlistButton from '@/components/shop/WishlistButton';
 import AddToCartButton from '@/components/shop/AddToCartButton';
 import { usePathname } from 'next/navigation';
-
-type Saree = (typeof SAREES)[number];
 
 const BADGE_CLASS: Record<BadgeKind, string> = {
   ready: 'bg-green-100 text-green-800 border border-green-200',
@@ -113,6 +111,7 @@ const saveScrollPosition = () => {
                 productId={saree.id}
                 variant="primary"
                 className="w-full !px-3 !py-2.5"
+                productType={saree.productType}
               >
                 Add to Bag
               </AddToCartButton>

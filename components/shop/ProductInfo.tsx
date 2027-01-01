@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { type SAREES, formatINR, getColorways } from '@/lib/sarees';
+import { type Saree, formatINR, getColorways } from '@/lib/sarees';
 import { useShop } from '@/lib/shop-store';
 import { useCheckoutModal } from '@/lib/checkout-modal';
 import { useLoginModal } from '@/lib/login-modal';
@@ -12,8 +12,6 @@ import SizeGuideModal from './SizeGuideModal';
 // Canonical display order for the size row. Admin may send sizes in any
 // order; we render them S → 3XL so the picker always reads the same way.
 const SIZE_DISPLAY_ORDER = ['S', 'M', 'L', 'XL', 'XXL', '3XL'] as const;
-
-type Saree = (typeof SAREES)[number];
 
 const PRE_DRAPE_PRICE = 1750;
 
@@ -131,7 +129,7 @@ export default function ProductInfo({
       return;
     }
     addingRef.current = true;
-    addToCart(saree.id, 1, selectedSize ?? undefined, selectedColor?.id, selectedColorImage);
+    addToCart(saree.id, 1, selectedSize ?? undefined, selectedColor?.id, selectedColorImage, saree.productType);
     // Release the lock on the next tick — by then React has committed
     // the cart update and `alreadyInCart` will be true on the next click.
     window.setTimeout(() => {
@@ -150,7 +148,7 @@ export default function ProductInfo({
     }
     const proceed = () => {
       const size = selectedSize ?? undefined;
-      if (!inCart(saree.id, size)) addToCart(saree.id, 1, size, selectedColor?.id, selectedColorImage);
+      if (!inCart(saree.id, size)) addToCart(saree.id, 1, size, selectedColor?.id, selectedColorImage, saree.productType);
       openCheckout();
     };
     if (!user) {

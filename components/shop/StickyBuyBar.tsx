@@ -2,12 +2,10 @@
 
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
-import { type SAREES, formatINR } from '@/lib/sarees';
+import { type Saree, formatINR } from '@/lib/sarees';
 import { getProductHero } from '@/lib/product-images';
 import { useShop } from '@/lib/shop-store';
 import { useCartDrawer } from '@/lib/cart-drawer';
-
-type Saree = (typeof SAREES)[number];
 
 /**
  * StickyBuyBar — appears at the bottom of the viewport once the user has

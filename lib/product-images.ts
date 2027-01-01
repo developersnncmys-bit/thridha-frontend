@@ -1,6 +1,4 @@
-import { SAREES, getColorways, type Weave } from './sarees';
-
-type Saree = (typeof SAREES)[number];
+import { getColorways, type Saree, type Weave } from './sarees';
 
 /**
  * Per-product image map.
@@ -188,32 +186,6 @@ export function getProductGallery(saree: Saree): string[] {
 }
 
 // ── Colorway galleries ────────────────────────────────────────────────────
-//
-// When the user clicks a colorway swatch on the PDP, the gallery on the
-// left should swap entirely to images of sarees in THAT colour. We don't
-// have real per-variant photography, so the gallery is sourced from other
-// sarees in the catalog whose primary palette tone is closest to the
-// picked colour — pick yellow and you should see only yellow sarees,
-// pick maroon and you should see only maroon sarees, etc. Each matching
-// saree contributes both its hero AND extras so the rail is built from
-// "different view images" (multiple photos), not just one shot per saree.
-
-function hexToRgb(hex: string): [number, number, number] {
-  const h = hex.replace('#', '').padEnd(6, '0');
-  return [
-    parseInt(h.slice(0, 2), 16),
-    parseInt(h.slice(2, 4), 16),
-    parseInt(h.slice(4, 6), 16),
-  ];
-}
-
-function rgbDistance(a: string, b: string): number {
-  const [r1, g1, b1] = hexToRgb(a);
-  const [r2, g2, b2] = hexToRgb(b);
-  return Math.sqrt((r1 - r2) ** 2 + (g1 - g2) ** 2 + (b1 - b2) ** 2);
-}
-
-const MAX_GALLERY = 4;
 
 export function getColorwayGallery(saree: Saree, colorwayId: string): string[] {
   const colorways = getColorways(saree);
@@ -258,30 +230,7 @@ export function getColorwayGallery(saree: Saree, colorwayId: string): string[] {
     return getProductGallery(saree);
   }
 
-  // Other colorways → pull from the rest of the catalog, ranked by RGB
-  // distance to the picked hex. For each matching saree we take its
-  // hero AND any extras (multiple views of that saree), then continue
-  // down the ranked list until we have MAX_GALLERY images.
-  const ranked = SAREES
-    .filter((s) => s.id !== saree.id)
-    .map((s) => ({ s, d: rgbDistance(s.palette[0] ?? '#000000', selected.hex) }))
-    .sort((a, b) => a.d - b.d);
-
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const { s } of ranked) {
-    if (out.length >= MAX_GALLERY) break;
-    const mapped = PRODUCT_IMAGES[s.id];
-    const hero = mapped?.hero ?? s.image;
-    const candidates = [hero, ...(mapped?.extras ?? []), s.image];
-    for (const src of candidates) {
-      if (out.length >= MAX_GALLERY) break;
-      if (!src || seen.has(src)) continue;
-      seen.add(src);
-      out.push(src);
-    }
-  }
-  // Gallery is never allowed to go empty.
-  return out.length > 0 ? out : [getProductHero(saree)];
+  // No admin images and not the primary colorway — fall back to the hero.
+  return [getProductHero(saree)];
 }
 

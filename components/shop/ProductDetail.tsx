@@ -7,6 +7,7 @@ import { BADGE_LABEL, getColorways, type Saree } from '@/lib/sarees';
 import {
   productsApi,
   apparelsApi,
+  storefrontInitApi,
   backendToSaree,
   backendApparelToSaree,
   type BackendProduct,
@@ -49,7 +50,7 @@ export default function ProductDetail({ saree, backendProduct, similar: serverSi
     // Strict same-weave (sarees) or same-category (apparels) — if nothing
     // matches, the rail stays empty rather than surfacing an unrelated
     // bestseller. Mirrors the SSR computeSimilar in app/shop/[id]/page.tsx.
-    const isApparel = /^(AP|TDRS)-/i.test(saree.id);
+    const isApparel = saree.productType === 'apparel';
     if (isApparel) {
       apparelsApi
         .list()
@@ -70,14 +71,22 @@ export default function ProductDetail({ saree, backendProduct, similar: serverSi
         })
         .catch(() => {});
     } else {
-      productsApi
-        .list()
-        .then((rows) => {
+      Promise.all([
+        productsApi.list(),
+        storefrontInitApi.get().catch(() => ({ categories: [], occasions: [], banners: [], priceBuckets: [], coupons: [] })),
+      ])
+        .then(([rows, init]) => {
           if (cancelled) return;
-          const self = rows.find((p) => p.id === saree.id);
+          const apparelCategoryIds = new Set(
+            init.categories.filter((c) => c.type === 'apparel').map((c) => c.id).filter(Boolean)
+          );
+          // Exclude products in apparel-type categories so kurtis never
+          // appear in a saree's "Similar Products" rail.
+          const sareeRows = rows.filter((p) => !apparelCategoryIds.has(p.category ?? ''));
+          const self = sareeRows.find((p) => p.id === saree.id);
           const weave = (self?.weave ?? '').trim();
           const cat = (self?.category ?? '').trim();
-          const others = rows.filter((p) => p.id !== saree.id);
+          const others = sareeRows.filter((p) => p.id !== saree.id);
           const sameWeave = weave
             ? others.filter((p) => (p.weave ?? '').trim() === weave)
             : [];
@@ -142,7 +151,7 @@ export default function ProductDetail({ saree, backendProduct, similar: serverSi
           <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 flex-wrap">
             <Link href="/home" className="hover:text-gray-900">Home</Link>
             <span>/</span>
-            <Link href="/shop" className="hover:text-gray-900">All Products</Link>
+            <Link href={`/shop?type=${saree.productType}`} className="hover:text-gray-900">All Products</Link>
             <span>/</span>
             <Link
               href={`/shop?weave=${encodeURIComponent(saree.weave)}`}

@@ -1,24 +1,15 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { type Saree, formatINR, TIERS, productSlug } from '@/lib/sarees';
-import { useHomeCatalog } from '@/lib/home-data';
+import { useHomeData } from '@/lib/home-data';
+import { backendToSaree } from '@/lib/api';
 import WishlistButton from '@/components/shop/WishlistButton';
 import AddToCartButton from '@/components/shop/AddToCartButton';
 import { getProductHero } from '@/lib/product-images';
 import { PRODUCT_BLUR_DATA_URL } from '@/lib/image-blur';
-
-type TabDef = { id: string; shopHref: string; filter: (s: Saree) => boolean };
-
-const TYPE_TABS: TabDef[] = [
-  {
-    id: 'sarees',
-    shopHref: '/shop?type=saree',
-    filter: (s) => !/^(AP|TDRS)-/i.test(s.id),
-  },
-];
 
 // Per-saree rating + review counts. These are display-only stats — when
 // the backend lands, this map gets replaced with values from the API
@@ -60,16 +51,22 @@ export default function Featured() {
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(true);
 
-  // Globally newest-first across both catalogues, so the Sarees tab leads
-  // with the most recently added saree and the Apparels tab with the
-  // newest kurta/sharara/etc.
-  const catalog = useHomeCatalog();
+  const { products, categories } = useHomeData();
 
-  const activeTab = TYPE_TABS[0];
-  const items = catalog
-    .filter(activeTab.filter)
-    .filter((s) => !(typeof s.stock === 'number' && s.stock <= 0))
-    .slice(0, 12);
+  // Only sarees — exclude any product whose admin category is tagged 'apparel'
+  // (kurtis that may have been added through the Products panel instead of Apparels).
+  const items = useMemo<Saree[]>(() => {
+    const apparelCategoryIds = new Set(
+      categories.filter((c) => c.type === 'apparel').map((c) => c.id).filter(Boolean)
+    );
+    return (products ?? [])
+      .filter((p) => !apparelCategoryIds.has(p.category ?? ''))
+      .map((p) => backendToSaree(p))
+      .filter((s) => !(typeof s.stock === 'number' && s.stock <= 0))
+      .slice(0, 12);
+  }, [products, categories]);
+
+  const shopHref = '/shop?type=saree';
 
   // Mount the first N cards up-front; reveal more in batches as the
   // shopper scrolls near the right edge. Same reasoning as BestSellers —
@@ -122,7 +119,7 @@ export default function Featured() {
           </h2>
           <div className="flex items-center gap-4">
             <Link
-              href={activeTab.shopHref}
+              href={shopHref}
               className="text-sm font-semibold text-ink hover:text-maroon transition-colors underline underline-offset-4"
             >
               View All
@@ -242,6 +239,7 @@ export default function Featured() {
                           productId={saree.id}
                           variant="primary"
                           className="w-full !px-3 !py-2.5"
+                          productType={saree.productType}
                         >
                           Add to Bag
                         </AddToCartButton>
@@ -281,7 +279,7 @@ export default function Featured() {
         {items.length > 0 && (
           <div className="mt-8 flex justify-center">
             <Link
-              href={activeTab.shopHref}
+              href={shopHref}
               className="inline-flex items-center gap-2 bg-maroon-deep text-ivory px-8 py-3 text-sm font-bold uppercase tracking-wider rounded-sm hover:bg-maroon transition-colors"
             >
               View All Products

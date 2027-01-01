@@ -15,7 +15,7 @@ const BASE =
   // 'http://localhost:5000/api';
   // 'https://thridha-backend.vercel.app/api';
   // 'https://sareeebackend.onrender.com/api';
-   'https://api.thridhavarnam.com/api';
+    'https://api.thridhavarnam.com/api';
 
 // Shape returned by GET /api/products and /api/products/:id — kept loose
 // (all fields optional) because older documents seeded before the accordion
@@ -772,6 +772,7 @@ export function backendToSaree(
   return {
     id: p.id,
     name: p.name ?? '',
+    productType: 'saree' as const,
     weave: resolvedWeave as Weave,
     region: p.region ?? '',
     // `tier` in the storefront (Bridal / Festive / Everyday) is driven by
@@ -890,6 +891,7 @@ export function backendApparelToSaree(
   return {
     id: a.id,
     name: a.name ?? '',
+    productType: 'apparel' as const,
     weave: resolvedWeave as Weave,
     region: '',
     tier: (a.occasion ?? '') as Tier,

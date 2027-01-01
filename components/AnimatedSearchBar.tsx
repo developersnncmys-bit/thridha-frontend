@@ -5,7 +5,7 @@ import type { ReadonlyURLSearchParams } from 'next/navigation';
 import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
-import { productsApi, storefrontInitApi, backendToSaree } from '@/lib/api';
+import { productsApi, apparelsApi, storefrontInitApi, backendToSaree, backendApparelToSaree, type BackendApparel } from '@/lib/api';
 import { formatINR, productSlug, type Saree } from '@/lib/sarees';
 import { getProductHero } from '@/lib/product-images';
 import { PRODUCT_BLUR_DATA_URL } from '@/lib/image-blur';
@@ -88,15 +88,26 @@ function AnimatedSearchBarInner({ searchParams }: { searchParams: ReadonlyURLSea
     let cancelled = false;
     Promise.all([
       productsApi.list(),
+      apparelsApi.list().catch(() => [] as BackendApparel[]),
       storefrontInitApi.get().catch(() => ({ categories: [], occasions: [], banners: [], priceBuckets: [], coupons: [] })),
     ])
-      .then(([rows, init]) => {
+      .then(([sareeRows, apparelRows, init]) => {
         if (cancelled) return;
         const categoryMap: Record<string, string> = {};
+        const apparelCategoryIds = new Set<string>();
         for (const c of init.categories) {
           if (c.id && c.name) categoryMap[c.id] = c.name;
+          if (c.type === 'apparel' && c.id) apparelCategoryIds.add(c.id);
         }
-        setCatalog(rows.map((p) => backendToSaree(p, categoryMap)));
+        setCatalog([
+          ...apparelRows.map((a) => backendApparelToSaree(a, categoryMap)),
+          ...sareeRows
+            .filter((p) => apparelCategoryIds.has(p.category ?? ''))
+            .map((p) => backendApparelToSaree(p as unknown as BackendApparel, categoryMap)),
+          ...sareeRows
+            .filter((p) => !apparelCategoryIds.has(p.category ?? ''))
+            .map((p) => backendToSaree(p, categoryMap)),
+        ]);
       })
       .catch(() => {
         if (!cancelled) setCatalog([]);

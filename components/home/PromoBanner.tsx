@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { SAREES, formatINR } from '@/lib/sarees';
+import { formatINR } from '@/lib/sarees';
 import { cloudinaryUrl, type BackendPriceBucket } from '@/lib/api';
 import { useHomeData } from '@/lib/home-data';
 
@@ -185,21 +185,16 @@ export default function PromoBanner() {
     return result;
   }, [priceBuckets]);
 
-  // Saree fallbacks come from the static SAREES catalogue — those ids
-  // pre-date the backend and are guaranteed to resolve.
-  const sareeFallback: TileData[] = sareeFallbackBuckets.map((b) => {
-    const sample = SAREES.find((s) => s.id === b.sampleId);
-    return {
-      key: b.label,
-      label: b.label,
-      subtitle: b.sub,
-      image: sample?.image ?? '',
-      startingPrice: sample?.price ?? 0,
-      minPrice: b.minPrice,
-      maxPrice: b.maxPrice,
-      legacyHref: null,
-    };
-  });
+  const sareeFallback: TileData[] = sareeFallbackBuckets.map((b) => ({
+    key: b.label,
+    label: b.label,
+    subtitle: b.sub,
+    image: '',
+    startingPrice: 0,
+    minPrice: b.minPrice,
+    maxPrice: b.maxPrice,
+    legacyHref: null,
+  }));
 
   // Apparel fallbacks: for each band, pick the cheapest apparel whose
   // price lands inside the band. That both guarantees a valid Starting
