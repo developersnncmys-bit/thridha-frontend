@@ -165,9 +165,18 @@ export default function BagPanel({
                       {saree.name}
                     </Link>
                     <div className="text-xs text-ink/55 mb-3">{saree.region}</div>
-                    {size && (
-                      <div className="mb-3 inline-flex items-center gap-1 px-2 py-0.5 border border-ink/15 self-start text-[11px] font-semibold uppercase tracking-wider text-ink/75">
-                        Size · {size}
+                    {(size || colorId) && (
+                      <div className="mb-3 flex flex-wrap gap-1.5">
+                        {size && (
+                          <span className="inline-flex items-center px-2 py-0.5 border border-ink/15 text-[11px] font-semibold uppercase tracking-wider text-ink/75">
+                            Size · {size}
+                          </span>
+                        )}
+                        {colorId && (
+                          <span className="inline-flex items-center px-2 py-0.5 border border-ink/15 text-[11px] font-semibold uppercase tracking-wider text-ink/75">
+                            Color · {colorId}
+                          </span>
+                        )}
                       </div>
                     )}
 

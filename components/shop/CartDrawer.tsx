@@ -170,9 +170,18 @@ export default function CartDrawer() {
                         >
                           {qty} × {saree.name}
                         </Link>
-                        {size && (
-                          <div className="mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 border border-ink/15 text-[10px] font-semibold uppercase tracking-wider text-ink/70">
-                            Size · {size}
+                        {(size || colorId) && (
+                          <div className="mt-1 flex flex-wrap gap-1">
+                            {size && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 border border-ink/15 text-[10px] font-semibold uppercase tracking-wider text-ink/70">
+                                Size · {size}
+                              </span>
+                            )}
+                            {colorId && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 border border-ink/15 text-[10px] font-semibold uppercase tracking-wider text-ink/70">
+                                Color · {colorId}
+                              </span>
+                            )}
                           </div>
                         )}
                       </div>

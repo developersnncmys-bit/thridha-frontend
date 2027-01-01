@@ -83,12 +83,20 @@ const resolveProduct = cache(async (segment: string): Promise<ResolvedProduct | 
       (p.name && slugify(p.name) === segment) ||
       (p.styleNo && slugify(p.styleNo.trim()) === segment)
     );
-    if (saree) return { kind: 'saree', data: saree };
+    if (saree) {
+      // The list endpoint truncates images to 1 — re-fetch the full record so
+      // all colour-tagged gallery images are available on the PDP.
+      const full = await productsApi.get(saree.id).catch(() => null);
+      return { kind: 'saree', data: full ?? saree };
+    }
     const apparel = apparels.find((a) =>
       (a.name && slugify(a.name) === segment) ||
       (a.styleNo && slugify(a.styleNo.trim()) === segment)
     );
-    if (apparel) return { kind: 'apparel', data: apparel };
+    if (apparel) {
+      const full = await apparelsApi.get(apparel.id).catch(() => null);
+      return { kind: 'apparel', data: full ?? apparel };
+    }
     return null;
   } catch {
     return null;

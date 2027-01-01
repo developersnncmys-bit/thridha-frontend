@@ -344,44 +344,53 @@ export function getColorways(saree: Saree): Colorway[] {
   // label becomes a swatch, sourced from STANDARD_COLORWAYS when the label
   // matches a known colour name (so the hex is real), otherwise falling
   // back to the saree's primary palette tone.
+  // Helper: parse a raw colour string in "Name|#hex" or plain name/hex form
+  // into a Colorway. Returns null when the raw value is empty.
+  function parseColorEntry(raw: string): Colorway | null {
+    raw = raw.trim();
+    if (!raw) return null;
+    let colorName = raw;
+    let colorHex: string | null = null;
+    if (raw.includes('|')) {
+      const idx = raw.indexOf('|');
+      colorName = raw.slice(0, idx).trim();
+      const h = raw.slice(idx + 1).trim();
+      if (/^#[0-9a-fA-F]{3,8}$/.test(h)) colorHex = h;
+    } else if (/^#[0-9a-fA-F]{3,8}$/.test(raw)) {
+      colorHex = raw;
+      colorName = raw;
+    }
+    const key = colorName.toLowerCase();
+    if (colorHex) return { id: key, name: colorName, hex: colorHex };
+    const std = findStandardColorway(colorName);
+    if (std) return { id: key, name: std.name, hex: std.hex };
+    return { id: key, name: colorName.replace(/\b\w/g, (m) => m.toUpperCase()), hex: saree.palette[0] ?? '#8C6B2F' };
+  }
+
   const adminImages = (saree.images ?? []).filter((i) => i.url && i.color?.trim());
-  if (adminImages.length > 0) {
+  if (adminImages.length > 0 || (saree.colorSizes && saree.colorSizes.length > 0)) {
     const seenLabels = new Set<string>();
     const out: Colorway[] = [];
+
+    // First pass: derive swatches from gallery images that carry a colour label.
     adminImages.forEach((img) => {
-      const raw = img.color!.trim();
-      // Parse "Name|#hex" format stored by ApparelColorPicker.
-      let colorName = raw;
-      let colorHex: string | null = null;
-      if (raw.includes('|')) {
-        const idx = raw.indexOf('|');
-        colorName = raw.slice(0, idx).trim();
-        const h = raw.slice(idx + 1).trim();
-        if (/^#[0-9a-fA-F]{3,8}$/.test(h)) colorHex = h;
-      } else if (/^#[0-9a-fA-F]{3,8}$/.test(raw)) {
-        colorHex = raw;
-        colorName = raw;
-      }
-      const key = colorName.toLowerCase();
-      if (seenLabels.has(key)) return;
-      seenLabels.add(key);
-      if (colorHex) {
-        // Use the admin-picked hex directly as the swatch colour.
-        out.push({ id: key, name: colorName, hex: colorHex });
-      } else {
-        const std = findStandardColorway(colorName);
-        if (std) {
-          out.push({ id: key, name: std.name, hex: std.hex });
-        } else {
-          out.push({
-            id: key,
-            name: colorName.replace(/\b\w/g, (m) => m.toUpperCase()),
-            hex: saree.palette[0] ?? '#8C6B2F',
-          });
-        }
-      }
+      const cw = parseColorEntry(img.color!);
+      if (!cw || seenLabels.has(cw.id)) return;
+      seenLabels.add(cw.id);
+      out.push(cw);
     });
-    return out;
+
+    // Second pass: any colour defined in colorSizes but without a matching
+    // labelled image still gets a swatch (the admin may have set up the
+    // colour variant without uploading a colour-tagged image).
+    (saree.colorSizes ?? []).forEach((cs) => {
+      const cw = parseColorEntry(cs.color);
+      if (!cw || seenLabels.has(cw.id)) return;
+      seenLabels.add(cw.id);
+      out.push(cw);
+    });
+
+    if (out.length > 0) return out;
   }
 
   const seen = new Set<string>();

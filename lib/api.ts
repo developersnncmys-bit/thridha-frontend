@@ -894,8 +894,12 @@ export function backendApparelToSaree(
       : (firstColor?.mrp ?? basePrice);
 
   // Fall back to the first colour's first image when no top-level image is set.
+  // Color is stored as "Name|#hex" — compare only the name prefix, lowercased.
+  const firstColorLabel = (firstColor?.color?.split('|')[0]?.trim() ?? '').toLowerCase();
   const firstColorImage =
-    images?.find((img) => img.color === (firstColor?.color?.split('|')[0]?.trim() ?? ''))?.url
+    (firstColorLabel
+      ? images?.find((img) => (img.color ?? '').split('|')[0].trim().toLowerCase() === firstColorLabel)?.url
+      : undefined)
     ?? images?.[0]?.url
     ?? '';
 
